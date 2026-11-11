@@ -89,7 +89,8 @@ public class RobotHardware {
         nectar.close();
     }
 
-    public boolean shootersAtSpeed() {
-        return pollen.isAtSpeed() && nectar.isAtSpeed();
+    // Both flywheels at their target speed and both hoods at their target angle
+    public boolean shootersReady() {
+        return pollen.isAtSpeed() && nectar.isAtSpeed() && pollen.isHoodAtAngle() && nectar.isHoodAtAngle();
     }
 }

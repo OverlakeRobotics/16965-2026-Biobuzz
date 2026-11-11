@@ -80,9 +80,23 @@ public class AutoAimer {
     // tuned headings were turned from that). The offset comes from the robot (where the shooters sit and
     // how the ball leaves them), not the field, so the robot turns the same way on every side.
     private double getAimHeadingAt(FieldMap.Point position) {
-        FieldMap.TargetSide side = sideAt(position);
-        double offset = ShotTable.at(position, isRed).headingOffset();
-        return normalize(aimHeadingFrom(position.x, position.y, getAimPoint(side)) + offset);
+        return normalize(straightAtCell(position) + ShotTable.at(position, isRed).headingOffset());
+    }
+
+    // The robot's pose written as a ShotTable.POINTS entry (blue, LEFT quadrant), from any side of the
+    // field: the position moved into the table's quadrant, the heading kept as the same turn from straight
+    // at the CELL. The reverse of getAimHeadingAt, so a heading tuned on any side gives back that heading.
+    public Pose2D getTablePose() {
+        FieldMap.Point position = robotPoint();
+        double offset = pose.get().getHeading(AngleUnit.DEGREES) - straightAtCell(position);
+        FieldMap.Point table = ShotTable.toTableQuadrant(position, isRed);
+        return new Pose2D(DistanceUnit.INCH, table.x, table.y, AngleUnit.DEGREES,
+                normalize(aimHeadingFrom(table.x, table.y, FieldMap.LEFT.aimPoint()) + offset));
+    }
+
+    // Heading that points the shooters straight at the CELL of that position's half
+    private double straightAtCell(FieldMap.Point position) {
+        return aimHeadingFrom(position.x, position.y, getAimPoint(sideAt(position)));
     }
 
     // Heading (degrees) that points the shooters (left side) straight at 'aim' from (x, y). With the
@@ -128,8 +142,10 @@ public class AutoAimer {
 
     // ---- ready -------------------------------------------------------------------------------
 
+    // The only time the blockers open: turned to the aim heading, and both flywheels and hoods at the
+    // settings for where the robot is (call after aimShooters, so the targets are for this position)
     public boolean readyToShoot() {
-        return robot.shootersAtSpeed() && isHeadingOnTarget();
+        return isHeadingOnTarget() && robot.shootersReady();
     }
 
     public static double normalize(double degrees) {

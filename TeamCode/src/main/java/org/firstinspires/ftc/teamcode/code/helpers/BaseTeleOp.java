@@ -19,11 +19,11 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 //   Sticks         drive
 //   Y              turn in place to the aim heading for where the robot is (the ShotTable's tuned heading,
 //                  interpolated), then hold that spot and heading; any stick cancels
-//   Guide (center) drive back to the TeleOp start pose around the field elements, then hold there, so the
-//                  OpMode can be stopped and re-inited from the same spot; any stick cancels
+//   Start + Back   (pressed together once) drive back to the TeleOp start pose around the field elements, then hold
+//                  there, so the OpMode can be stopped and re-inited from the same spot; any stick cancels
 //   D-pad up/down  pollen target speed +/- velocityStep (hold LT: nectar instead), on top of the ShotTable
-//   Hold RT        shoot: blockers open while aimed at the CELL; the intake feeds except while a flywheel
-//                  is low
+//   Hold RT        shoot: blockers open and the intake feeds only while ready (heading, both flywheel
+//                  speeds and both hood angles right for where the robot is)
 //   B              toggle intake + transfer
 //   Hold A         reverse intake + transfer
 //   X              toggle the flower mechanism open/closed (starts open)
@@ -39,7 +39,7 @@ public abstract class BaseTeleOp extends OpMode {
     // Field-centric "forward" for BLUE (degrees): stick up drives toward -Y and stick right toward -X.
     // Red is this + 180 (stick up toward +Y, stick right toward +X).
     public static double blueFieldCentricOffset = -90;
-    // Used when TeleOp is started without running Auto first, and where the guide button drives back to:
+    // Used when TeleOp is started without running Auto first, and where Start + Back drives back to:
     // field center, facing your own HIVE half (blue faces blue; red is rotated, so it faces red)
     public static double defaultStartX = 0;
     public static double defaultStartY = 0;
@@ -88,10 +88,15 @@ public abstract class BaseTeleOp extends OpMode {
         addTelemetry();
     }
 
-    // Guide starts a route back to the start pose; Y turns in place to the aim heading. Either way the
-    // robot then keeps holding that spot and heading (pushing back if bumped) until any stick moves.
+    // Start + Back starts a route back to the start pose; Y turns in place to the aim heading. Either way
+    // the robot then keeps holding that spot and heading (pushing back if bumped) until any stick moves.
     protected void handleAiming() {
-        if (gamepad1.guideWasPressed()) {
+        // Both press flags are read every loop so neither is left over from an earlier press. The route
+        // starts once, on whichever button completes the pair, in either order, and keeps going after both
+        // are let go (only a stick stops it); holding them doesn't restart it.
+        boolean startPressed = gamepad1.startWasPressed();
+        boolean backPressed = gamepad1.backWasPressed();
+        if ((startPressed || backPressed) && gamepad1.start && gamepad1.back) {
             routeTo(getDefaultStartPose());
         } else if (gamepad1.yWasPressed()) {
             alignToShot();
@@ -168,16 +173,11 @@ public abstract class BaseTeleOp extends OpMode {
 
         shooting = gamepad1.right_trigger > 0.3;
         if (shooting) {
-            // Blockers stay open while aimed; the intake pauses whenever a flywheel is low
-            boolean aimed = autoAimer.isHeadingOnTarget();
-            if (aimed) {
+            if (autoAimer.readyToShoot()) {
                 robot.openBlockers();
-            } else {
-                robot.closeBlockers();
-            }
-            if (aimed && !robot.pollen.isBelowSpeed() && !robot.nectar.isBelowSpeed()) {
                 robot.intake.in();
             } else {
+                robot.closeBlockers();
                 robot.intake.stop();
             }
         } else {

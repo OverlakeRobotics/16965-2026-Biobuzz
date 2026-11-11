@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -22,6 +23,11 @@ public class Shooter {
     public static double HOOD_SERVO_RANGE_DEGREES = 300;
     // The servo's 32T gear drives the hood's 24T gear, so the hood turns 32/24 = 4/3 degrees per servo degree
     public static final double HOOD_GEAR_RATIO = 32.0 / 24.0;
+    // How fast the hood servo turns, to estimate when the hood has reached its angle (a servo can't report
+    // where it is). TODO: measure; this is the goBILDA torque servo spec (0.25 s per 60 degrees).
+    public static double hoodServoDegreesPerSecond = 240;
+    // How close the estimated hood angle has to be to its target to count as there (hood degrees)
+    public static double hoodAngleTolerance = 0.5;
 
     private final DcMotorEx flywheel;
     private final Servo hood;
@@ -34,6 +40,8 @@ public class Shooter {
 
     private double targetVelocity = 0;
     private double hoodPosition = 0;
+    private double hoodEstimate = 0;   // where the hood servo probably is now (position, 0 to 1)
+    private final ElapsedTime hoodTimer = new ElapsedTime();
 
     public Shooter(DcMotorEx flywheel, Servo hood, Servo blocker, PIDFCoefficients pidf, double hoodZeroAngle) {
         this.flywheel = flywheel;
@@ -87,12 +95,23 @@ public class Shooter {
         return targetVelocity > 0 && Math.abs(getVelocity() - targetVelocity) <= atSpeedTolerance;
     }
 
-    public boolean isBelowSpeed() {
-        return getVelocity() < targetVelocity - atSpeedTolerance;
+    // True when the hood has had time to reach the angle it was last told to go to
+    public boolean isHoodAtAngle() {
+        updateHoodEstimate();
+        return Math.abs(hoodAngleAt(hoodEstimate) - getHoodAngle()) <= hoodAngleTolerance;
+    }
+
+    // Moves the estimate toward the target at the servo's speed for the time since the last update.
+    // Called before every target change, so each stretch of time counts toward the target it was moving to.
+    private void updateHoodEstimate() {
+        double maxStep = hoodTimer.seconds() * hoodServoDegreesPerSecond / HOOD_SERVO_RANGE_DEGREES;
+        hoodTimer.reset();
+        hoodEstimate += Range.clip(hoodPosition - hoodEstimate, -maxStep, maxStep);
     }
 
     // Raw servo position, 0 to 1
     public void setHoodPosition(double position) {
+        updateHoodEstimate();
         hoodPosition = Range.clip(position, 0, 1);
         hood.setPosition(hoodPosition);
     }
@@ -135,8 +154,11 @@ public class Shooter {
         telemetry.addData(name + " velocity", getVelocity());
         telemetry.addData(name + " hood", hoodPosition);
         telemetry.addData(name + " hood angle", getHoodAngle());
-        if (isBelowSpeed()) {
-            telemetry.addLine(name.toUpperCase() + " FLYWHEEL LOW");
+        if (!isAtSpeed()) {
+            telemetry.addLine(name.toUpperCase() + " FLYWHEEL NOT AT SPEED");
+        }
+        if (!isHoodAtAngle()) {
+            telemetry.addLine(name.toUpperCase() + " HOOD MOVING");
         }
     }
 }

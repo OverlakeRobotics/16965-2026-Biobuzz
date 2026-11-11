@@ -44,8 +44,8 @@ import java.util.List;
 //   pollenHood, nectarHood           set that hood's servo position (0 to 1)
 //   shoot                      stop at the node, turn to the CELL and shoot for <value> seconds
 //   startShoot / endShoot      shoot while moving between the two tags
-// Shooting uses the same rules as TeleOp: blockers open while aimed at the CELL, and the intake
-// feeds except while a flywheel is below speed.
+// Shooting uses the same rule as TeleOp: blockers open and the intake feeds only while ready (heading,
+// both flywheel speeds and both hood angles right for where the robot is).
 @Config
 public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandler {
     // Where the robot was when Auto ended, so TeleOp starts from there instead of a guessed pose
@@ -175,17 +175,17 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         return (curve, t) -> Math.toRadians(autoAimer.getAimHeading());
     }
 
-    // One loop of shooting, same rules as TeleOp: set the shooters for where the robot is, open the blockers
-    // while aimed, and feed (after the delay) except while a flywheel is below speed.
+    // One loop of shooting, same rule as TeleOp: set the shooters for where the robot is, then open the
+    // blockers and feed (after the delay) only while ready.
     private void shootLoop(double delayLeft) {
         autoAimer.aimShooters();
-        boolean aimed = autoAimer.isHeadingOnTarget();
-        if (aimed) {
+        boolean ready = autoAimer.readyToShoot();
+        if (ready) {
             robot.openBlockers();
         } else {
             robot.closeBlockers();
         }
-        if (aimed && delayLeft <= 0 && !robot.pollen.isBelowSpeed() && !robot.nectar.isBelowSpeed()) {
+        if (ready && delayLeft <= 0) {
             robot.intake.in();
         } else {
             robot.intake.stop();

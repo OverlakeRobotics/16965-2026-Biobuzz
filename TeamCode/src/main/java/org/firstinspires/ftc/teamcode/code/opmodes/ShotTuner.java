@@ -14,13 +14,14 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.code.FieldMap;
 import org.firstinspires.ftc.teamcode.code.RobotHardware;
 import org.firstinspires.ftc.teamcode.code.ShotTable;
+import org.firstinspires.ftc.teamcode.code.helpers.AutoAimer;
 import org.firstinspires.ftc.teamcode.code.parts.Shooter;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 
 // Drive anywhere and set the shooters by hand, to find ShotTable values and to test the shooters and
 // intake. Drives exactly like the old Manual Test TeleOp: plain robot-centric velocity drive, nothing from
-// BaseTeleOp (which also changes how the robot brakes). Red alliance, so the screen matches the ShotTable
-// copy rule. Starts on the field center, facing red (-90 degrees).
+// BaseTeleOp (which also changes how the robot brakes). Red alliance (shoots into the red HIVE's CELLs).
+// Starts on the field center, facing red (-90 degrees).
 //
 // Controls (gamepad 1):
 //   Sticks             drive (robot-centric)
@@ -31,7 +32,8 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 //   Hold X             reverse intake + transfer
 // The flywheels and hoods stay at the values set here wherever the robot drives; they start at the
 // ShotTable values for the start pose. The blockers are always open, so the intake is what starts and
-// stops shooting. ShotTable.POINTS says how to copy the telemetry into it.
+// stops shooting. The "ShotTable entry" line is the spot converted to the table's quadrant, so a shot
+// tuned on either side of the HIVE can be copied straight into ShotTable.POINTS.
 @Config
 @TeleOp(name = "Shot Tuner", group = "TeleOp")
 public class ShotTuner extends OpMode {
@@ -43,6 +45,7 @@ public class ShotTuner extends OpMode {
 
     private RobotHardware robot;
     private OdometryHolonomicDrivetrain driveTrain;
+    private AutoAimer autoAimer;
     private boolean intakeOn = false;
     private boolean nectarSelected = false;
 
@@ -58,6 +61,7 @@ public class ShotTuner extends OpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         robot = new RobotHardware(hardwareMap);
         driveTrain = robot.createDrivetrain();
+        autoAimer = new AutoAimer(robot, driveTrain::getPosition, true);
     }
 
     @Override
@@ -117,12 +121,16 @@ public class ShotTuner extends OpMode {
         }
     }
 
-    // Only what's needed while tuning: where the robot is, which shooter the D-pad changes, and each
-    // shooter's target / measured velocity and hood
+    // Only what's needed while tuning: where the robot is, the ShotTable entry for it, which shooter the
+    // D-pad changes, and each shooter's target / measured velocity and hood
     private void addTelemetry() {
         Pose2D pose = driveTrain.getPosition();
         telemetry.addData("Position (Pinpoint)", "X %.1f in, Y %.1f in, heading %.1f deg",
                 pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH), pose.getHeading(AngleUnit.DEGREES));
+        Pose2D table = autoAimer.getTablePose();
+        telemetry.addData("ShotTable entry", "x %.1f, y %.1f, heading %.1f (%s CELL)",
+                table.getX(DistanceUnit.INCH), table.getY(DistanceUnit.INCH), table.getHeading(AngleUnit.DEGREES),
+                autoAimer.getActiveSide().name);
         telemetry.addData("D-pad controls", nectarSelected ? "NECTAR" : "POLLEN");
         addShooterLine("Pollen", robot.pollen);
         addShooterLine("Nectar", robot.nectar);

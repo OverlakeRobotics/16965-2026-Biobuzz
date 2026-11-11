@@ -16,11 +16,13 @@ public class ShotTable {
     private static final double UNTUNED = Double.NaN;
 
     // Tuned spots, anywhere on the field. A setting that isn't tuned at a spot is UNTUNED and left out of
-    // that setting's interpolation (so far only pollen and the heading are tuned, plus nectar at the Auto spot).
+    // that setting's interpolation (so far only pollen and the heading are tuned;
+    // nectar has one placeholder spot so its settings aren't NaN, which the hood servo rejects).
     //
-    // Copying from the ShotTuner screen (red alliance), Position line X, Y, heading:
-    //   x = -X, y = -Y, heading = heading + 180
-    //   velocities = the target ticks/s, hood angles = the degrees in brackets
+    // Copying from the ShotTuner screen: x, y, heading from the "ShotTable entry" line  (already moved into
+    // this quadrant from either side of the HIVE); velocities = the target ticks/s, hood angles = the
+    // degrees in brackets. Pollen and nectar keep their own values on every side: on the RIGHT side they
+    // swap front/back, but that changes their distance to the CELL by under an inch.
     //
     // TODO: the drivers shoot from red field X -72 to -38, Y -72 to 44.6 (and its mirror images). Places in
     // there still far from a tuned spot, as red field X, Y on the ShotTuner screen; each leaves room for the
@@ -28,13 +30,12 @@ public class ShotTable {
     // (-52, 40), (-40, 40), (-40, 22), (-40, 5).
     public static final ShotPoint[] POINTS = {
             //            x      y      heading pollen vel/hood   nectar vel/hood
-            new ShotPoint(40.4,  12.9,  90.5,   1562, 16.2,       UNTUNED, UNTUNED),
-            new ShotPoint(43.3,  13.0,  90.2,   1618, 16.2,       UNTUNED, UNTUNED),
-            new ShotPoint(50.1,  13.2,  91.3,   1618, 24.2,       1900, 17.04),   // where the Autos shoot
-            new ShotPoint(56.1,  49.9,  127.5,  1646, 28.2,       UNTUNED, UNTUNED),
-            new ShotPoint(56.1,  0.0,   63.6,   1590, 20.2,       UNTUNED, UNTUNED),
-            new ShotPoint(55.9,  -13.1, 55.5,   1562, 16.2,       UNTUNED, UNTUNED),
-            new ShotPoint(55.8,  -24.0, 42.8,   1674, 20.2,       UNTUNED, UNTUNED),
+            new ShotPoint(55.3,  56.9,  144.8,  1736, 16.2,       1200, 17.04),   // TODO: nectar placeholder, not tuned
+            new ShotPoint(42.6,  39.6,  128.6,  1547, 19.2,       UNTUNED, UNTUNED),
+            new ShotPoint(52.3,  3.3,   57.8,   1519, 19.2,       UNTUNED, UNTUNED),
+            new ShotPoint(56.6,  -2.0,  63.2,   1575, 19.2,       UNTUNED, UNTUNED),
+            new ShotPoint(65.2,  -23.9, 54.6,   1652, 16.2,       UNTUNED, UNTUNED),
+            new ShotPoint(56.8,  -31.1, 52.1,   1652, 16.2,       UNTUNED, UNTUNED),
     };
 
     public static final class ShotPoint {
