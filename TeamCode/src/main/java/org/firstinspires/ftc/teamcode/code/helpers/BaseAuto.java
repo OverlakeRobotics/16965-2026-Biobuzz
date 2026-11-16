@@ -37,8 +37,9 @@ import java.util.List;
 // (readJson = true) or, like PathPlanner, hand in the route uploaded to PathServer.
 //
 // Tags:
-//   velocity, pause            built into PathPlanRunner / PedroPathBuilder
+//   velocity, pause, timeout   built into PathPlanRunner / PedroPathBuilder
 //   intake                     > 0 runs intake + transfer in, < 0 reverses, 0 stops
+//   flower                     > 0 up (open), 0 down (closed) to pick up from a FLOWER
 //   autoAim                    face the CELL and keep both shooters aimed on this segment
 //   pollenVelocity, nectarVelocity   set that flywheel's velocity (ticks/s)
 //   pollenHood, nectarHood           set that hood's servo position (0 to 1)
@@ -211,6 +212,12 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         switch (tag.name) {
             case "intake":
                 return Commands.instant(() -> setIntake(tag.value));
+
+            case "flower":
+                return Commands.instant(() -> {
+                    if (tag.value > 0) robot.flower.open();
+                    else robot.flower.close();
+                });
 
             case "autoAim":
                 // Heading is handled by the interpolator; keep both shooters aimed while this

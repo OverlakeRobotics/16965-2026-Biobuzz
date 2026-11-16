@@ -18,9 +18,9 @@ import java.util.function.Supplier;
 // Both shooters face out the robot's LEFT side and fire into the same CELL at the same time.
 @Config
 public class AutoAimer {
-    // Where each shooter's exit sits on the robot, inches in front of the robot center (CAD).
-    // Nectar is in front of center and pollen behind it.
-    public static double nectarForwardOffset = 3.732;
+    // Where the pollen exit sits on the robot: on the front-to-back midline, inches in front of the robot
+    // center (CAD), so behind it. Aiming is done for pollen, the shooter the headings were tuned with; the
+    // nectar exit is 6.56 in further forward, so nectar lands that far to the side.
     public static double pollenForwardOffset = -2.828;
     // Height of the ball's exit above the tiles (CAD), for the shot calculation. Treated as the same for
     // both shooters at every hood angle.
@@ -69,6 +69,11 @@ public class AutoAimer {
         return new Pose2D(DistanceUnit.INCH, position.x, position.y, AngleUnit.DEGREES, getAimHeadingAt(position));
     }
 
+    // A ShotTable spot on a side (FieldMap.LEFT or RIGHT), turned to shoot from there
+    public Pose2D getPresetPose(FieldMap.TargetSide side, ShotTable.ShotPoint preset) {
+        return getAimedPose(FieldMap.forAlliance(side.onThisSide(preset.position()), isRed));
+    }
+
     // ---- heading -----------------------------------------------------------------------------
 
     // Robot heading (degrees) to shoot from where the robot is now
@@ -76,25 +81,25 @@ public class AutoAimer {
         return getAimHeadingAt(robotPoint());
     }
 
-    // Points the shooters at that half's CELL, then turns by the ShotTable heading offset (how far the
+    // Points the pollen exit at that half's CELL, then turns by the ShotTable heading offset (how far the
     // tuned headings were turned from that). The offset comes from the robot (where the shooters sit and
-    // how the ball leaves them), not the field, so the robot turns the same way on every side.
+    // how the ball leaves them), not the field, so the robot turns the same way on every side. Checked on
+    // the field twice: turning the other way on the RIGHT side put the RIGHT shots off (11 degrees at the
+    // RIGHT Auto spot).
     private double getAimHeadingAt(FieldMap.Point position) {
-        FieldMap.TargetSide side = sideAt(position);
         double offset = ShotTable.at(position, isRed).headingOffset();
-        return normalize(aimHeadingFrom(position.x, position.y, getAimPoint(side)) + offset);
+        return normalize(aimHeadingFrom(position.x, position.y, getAimPoint(sideAt(position))) + offset);
     }
 
-    // Heading (degrees) that points the shooters (left side) straight at 'aim' from (x, y). With the
-    // shooters at the robot center this is just bearing - 90. Since they sit forward/back of center, the
-    // robot turns a bit more or less so the line out of the shooters' average position passes through 'aim'.
+    // Heading (degrees) that points the pollen exit (left side) straight at 'aim' from (x, y). With the
+    // exit at the robot center this is just bearing - 90. Since it sits behind center, the robot turns a
+    // bit less so the line out of the exit passes through 'aim'.
     public static double aimHeadingFrom(double x, double y, FieldMap.Point aim) {
         double dx = aim.x - x;
         double dy = aim.y - y;
         double distance = Math.max(Math.hypot(dx, dy), 1e-6);
         double bearing = Math.toDegrees(Math.atan2(dy, dx));
-        double forwardOffset = (pollenForwardOffset + nectarForwardOffset) / 2;
-        double ratio = Math.max(-1, Math.min(1, forwardOffset / distance));
+        double ratio = Math.max(-1, Math.min(1, pollenForwardOffset / distance));
         return normalize(bearing - Math.toDegrees(Math.acos(ratio)));
     }
 

@@ -10,6 +10,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.code.FieldMap;
 import org.firstinspires.ftc.teamcode.code.RobotHardware;
+import org.firstinspires.ftc.teamcode.code.ShotTable;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 
 // All competition TeleOp logic. The OpModes in opmodes/TeleOps only pick the alliance and whether
@@ -19,6 +20,8 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 //   Sticks         drive
 //   Y              turn in place to the aim heading for where the robot is (the ShotTable's tuned heading,
 //                  interpolated), then hold that spot and heading; any stick cancels
+//   LB / RB        drive to the LEFT / RIGHT CELL's corner shot spot (ShotTable presets) around the field
+//                  elements, turn to shoot, then hold there; any stick cancels
 //   Guide (center) drive back to the TeleOp start pose around the field elements, then hold there, so the
 //                  OpMode can be stopped and re-inited from the same spot; any stick cancels
 //   D-pad up/down  pollen target speed +/- velocityStep (hold LT: nectar instead), on top of the ShotTable
@@ -49,7 +52,7 @@ public abstract class BaseTeleOp extends OpMode {
     protected OdometryHolonomicDrivetrain driveTrain;
     protected AutoAimer autoAimer;
 
-    protected boolean routing = false;       // driving to / holding the start pose, or turning to / holding the aim heading
+    protected boolean routing = false;       // driving to / holding a preset or the start pose, or turning to / holding the aim heading
     protected boolean intakeOn = false;
     protected boolean shooting = false;
     // D-pad changes to the ShotTable velocities (ticks/s), kept for the rest of this TeleOp run
@@ -88,10 +91,15 @@ public abstract class BaseTeleOp extends OpMode {
         addTelemetry();
     }
 
-    // Guide starts a route back to the start pose; Y turns in place to the aim heading. Either way the
-    // robot then keeps holding that spot and heading (pushing back if bumped) until any stick moves.
+    // LB/RB start a route to that side's corner shot spot, guide a route back to the start pose; Y turns in
+    // place to the aim heading. Either way the robot then keeps holding that spot and heading (pushing back
+    // if bumped) until any stick moves.
     protected void handleAiming() {
-        if (gamepad1.guideWasPressed()) {
+        if (gamepad1.leftBumperWasPressed()) {
+            routeTo(autoAimer.getPresetPose(FieldMap.LEFT, ShotTable.LEFT_PRESET));
+        } else if (gamepad1.rightBumperWasPressed()) {
+            routeTo(autoAimer.getPresetPose(FieldMap.RIGHT, ShotTable.RIGHT_PRESET));
+        } else if (gamepad1.guideWasPressed()) {
             routeTo(getDefaultStartPose());
         } else if (gamepad1.yWasPressed()) {
             alignToShot();

@@ -1,0 +1,672 @@
+{
+  "version": 2,
+  "createdAt": "2026-11-15T17:53:33.630Z",
+  "alliance": "red",
+  "start": {
+    "x": 63,
+    "y": -15,
+    "h": 90
+  },
+  "points": [
+    {
+      "x": 56.1,
+      "y": -22,
+      "h": 90
+    },
+    {
+      "x": 59.9,
+      "y": -55.7,
+      "h": 44.2
+    },
+    {
+      "x": 42,
+      "y": -63,
+      "h": 0
+    },
+    {
+      "x": 59,
+      "y": -61,
+      "h": 0
+    },
+    {
+      "x": 59.9,
+      "y": -55.7,
+      "h": 44.2
+    },
+    {
+      "x": 51.1,
+      "y": -53,
+      "h": -9.5
+    },
+    {
+      "x": 38,
+      "y": -49,
+      "h": -90
+    },
+    {
+      "x": 24,
+      "y": -51,
+      "h": -90
+    },
+    {
+      "x": 24,
+      "y": -54,
+      "h": -90
+    },
+    {
+      "x": 24,
+      "y": -46,
+      "h": -90
+    },
+    {
+      "x": -39.3,
+      "y": -59.5,
+      "h": -25.9
+    },
+    {
+      "x": -42.8,
+      "y": -48.9,
+      "h": -72.1
+    },
+    {
+      "x": -51,
+      "y": -24,
+      "h": 180
+    },
+    {
+      "x": -56,
+      "y": -24,
+      "h": 180
+    },
+    {
+      "x": -46,
+      "y": -24,
+      "h": 180
+    },
+    {
+      "x": -39.3,
+      "y": -59.5,
+      "h": -25.9
+    },
+    {
+      "x": -48,
+      "y": -48,
+      "h": -90
+    }
+  ],
+  "segments": [
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 56.1,
+        "y": -22,
+        "h": 90
+      },
+      "samples": [
+        {
+          "x": 56.1,
+          "y": -22,
+          "h": 90
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 59.9,
+        "y": -55.7,
+        "h": 44.2
+      },
+      "samples": [
+        {
+          "x": 59.9,
+          "y": -55.7,
+          "h": 44.2
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 42,
+        "y": -63,
+        "h": 0
+      },
+      "samples": [
+        {
+          "x": 42,
+          "y": -63,
+          "h": 0
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 59,
+        "y": -61,
+        "h": 0
+      },
+      "samples": [
+        {
+          "x": 59,
+          "y": -61,
+          "h": 0
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 59.9,
+        "y": -55.7,
+        "h": 44.2
+      },
+      "samples": [
+        {
+          "x": 59.9,
+          "y": -55.7,
+          "h": 44.2
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 51.1,
+        "y": -53,
+        "h": -9.5
+      },
+      "samples": [
+        {
+          "x": 51.1,
+          "y": -53,
+          "h": -9.5
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 38,
+        "y": -49,
+        "h": -90
+      },
+      "samples": [
+        {
+          "x": 38,
+          "y": -49,
+          "h": -90
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 24,
+        "y": -51,
+        "h": -90
+      },
+      "samples": [
+        {
+          "x": 24,
+          "y": -51,
+          "h": -90
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 24,
+        "y": -54,
+        "h": -90
+      },
+      "samples": [
+        {
+          "x": 24,
+          "y": -54,
+          "h": -90
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": 24,
+        "y": -46,
+        "h": -90
+      },
+      "samples": [
+        {
+          "x": 24,
+          "y": -46,
+          "h": -90
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": -39.3,
+        "y": -59.5,
+        "h": -25.9
+      },
+      "samples": [
+        {
+          "x": -39.3,
+          "y": -59.5,
+          "h": -25.9
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": -42.8,
+        "y": -48.9,
+        "h": -72.1
+      },
+      "samples": [
+        {
+          "x": -42.8,
+          "y": -48.9,
+          "h": -72.1
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": -51,
+        "y": -24,
+        "h": 180
+      },
+      "samples": [
+        {
+          "x": -51,
+          "y": -24,
+          "h": 180
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": -56,
+        "y": -24,
+        "h": 180
+      },
+      "samples": [
+        {
+          "x": -56,
+          "y": -24,
+          "h": 180
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": -46,
+        "y": -24,
+        "h": 180
+      },
+      "samples": [
+        {
+          "x": -46,
+          "y": -24,
+          "h": 180
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": -39.3,
+        "y": -59.5,
+        "h": -25.9
+      },
+      "samples": [
+        {
+          "x": -39.3,
+          "y": -59.5,
+          "h": -25.9
+        }
+      ]
+    },
+    {
+      "type": "line",
+      "headingMode": "straight",
+      "end": {
+        "x": -48,
+        "y": -48,
+        "h": -90
+      },
+      "samples": [
+        {
+          "x": -48,
+          "y": -48,
+          "h": -90
+        }
+      ]
+    }
+  ],
+  "headingMode": "straight",
+  "endHeading": -90,
+  "snapInches": 3,
+  "robot": {
+    "length": 18,
+    "width": 18
+  },
+  "tags": [
+    {
+      "index": 0,
+      "segment": -1,
+      "name": "intake",
+      "value": 1
+    },
+    {
+      "index": 1,
+      "segment": 0,
+      "name": "autoAim",
+      "value": 0
+    },
+    {
+      "index": 1,
+      "segment": 0,
+      "name": "timeout",
+      "value": 3
+    },
+    {
+      "index": 2,
+      "segment": 1,
+      "name": "pause",
+      "value": 0.5
+    },
+    {
+      "index": 2,
+      "segment": 1,
+      "name": "shoot",
+      "value": 2
+    },
+    {
+      "index": 3,
+      "segment": 2,
+      "name": "velocity",
+      "value": 40
+    },
+    {
+      "index": 4,
+      "segment": 3,
+      "name": "velocity",
+      "value": 100
+    },
+    {
+      "index": 4,
+      "segment": 3,
+      "name": "autoAim",
+      "value": 0
+    },
+    {
+      "index": 4,
+      "segment": 3,
+      "name": "timeout",
+      "value": 3
+    },
+    {
+      "index": 5,
+      "segment": 4,
+      "name": "pause",
+      "value": 0.5
+    },
+    {
+      "index": 5,
+      "segment": 4,
+      "name": "shoot",
+      "value": 2
+    },
+    {
+      "index": 6,
+      "segment": 5,
+      "name": "flower",
+      "value": 0
+    },
+    {
+      "index": 8,
+      "segment": 7,
+      "name": "velocity",
+      "value": 40
+    },
+    {
+      "index": 8,
+      "segment": 7,
+      "name": "flower",
+      "value": 0
+    },
+    {
+      "index": 8,
+      "segment": 7,
+      "name": "timeout",
+      "value": 1
+    },
+    {
+      "index": 9,
+      "segment": 8,
+      "name": "pause",
+      "value": 1.5
+    },
+    {
+      "index": 9,
+      "segment": 8,
+      "name": "velocity",
+      "value": 100
+    },
+    {
+      "index": 10,
+      "segment": 9,
+      "name": "flower",
+      "value": 1
+    },
+    {
+      "index": 10,
+      "segment": 9,
+      "name": "autoAim",
+      "value": 0
+    },
+    {
+      "index": 11,
+      "segment": 10,
+      "name": "pause",
+      "value": 0.5
+    },
+    {
+      "index": 11,
+      "segment": 10,
+      "name": "shoot",
+      "value": 2
+    },
+    {
+      "index": 12,
+      "segment": 11,
+      "name": "flower",
+      "value": 0
+    },
+    {
+      "index": 13,
+      "segment": 12,
+      "name": "velocity",
+      "value": 40
+    },
+    {
+      "index": 13,
+      "segment": 12,
+      "name": "flower",
+      "value": 0
+    },
+    {
+      "index": 14,
+      "segment": 13,
+      "name": "pause",
+      "value": 1.5
+    },
+    {
+      "index": 14,
+      "segment": 13,
+      "name": "velocity",
+      "value": 100
+    },
+    {
+      "index": 15,
+      "segment": 14,
+      "name": "flower",
+      "value": 1
+    },
+    {
+      "index": 15,
+      "segment": 14,
+      "name": "autoAim",
+      "value": 0
+    },
+    {
+      "index": 16,
+      "segment": 15,
+      "name": "pause",
+      "value": 0.5
+    },
+    {
+      "index": 16,
+      "segment": 15,
+      "name": "shoot",
+      "value": 2
+    },
+    {
+      "index": 13,
+      "segment": 12,
+      "name": "timeout",
+      "value": 1
+    },
+    {
+      "index": 17,
+      "segment": 16,
+      "name": "flower",
+      "value": 0
+    }
+  ],
+  "globals": [
+    {
+      "name": "shootWait",
+      "value": 0.5
+    },
+    {
+      "name": "shootTime",
+      "value": 2
+    },
+    {
+      "name": "shotDriveTimeout",
+      "value": 3
+    },
+    {
+      "name": "gardenVelocity",
+      "value": 40
+    },
+    {
+      "name": "flowerVelocity",
+      "value": 40
+    },
+    {
+      "name": "flowerTimeout",
+      "value": 1
+    },
+    {
+      "name": "flowerWait",
+      "value": 1.5
+    }
+  ],
+  "tagBindings": [
+    {
+      "tagIndex": 2,
+      "globalName": "shotDriveTimeout"
+    },
+    {
+      "tagIndex": 3,
+      "globalName": "shootWait"
+    },
+    {
+      "tagIndex": 4,
+      "globalName": "shootTime"
+    },
+    {
+      "tagIndex": 5,
+      "globalName": "gardenVelocity"
+    },
+    {
+      "tagIndex": 8,
+      "globalName": "shotDriveTimeout"
+    },
+    {
+      "tagIndex": 9,
+      "globalName": "shootWait"
+    },
+    {
+      "tagIndex": 10,
+      "globalName": "shootTime"
+    },
+    {
+      "tagIndex": 12,
+      "globalName": "flowerVelocity"
+    },
+    {
+      "tagIndex": 14,
+      "globalName": "flowerTimeout"
+    },
+    {
+      "tagIndex": 15,
+      "globalName": "flowerWait"
+    },
+    {
+      "tagIndex": 19,
+      "globalName": "shootWait"
+    },
+    {
+      "tagIndex": 20,
+      "globalName": "shootTime"
+    },
+    {
+      "tagIndex": 22,
+      "globalName": "flowerVelocity"
+    },
+    {
+      "tagIndex": 24,
+      "globalName": "flowerWait"
+    },
+    {
+      "tagIndex": 28,
+      "globalName": "shootWait"
+    },
+    {
+      "tagIndex": 29,
+      "globalName": "shootTime"
+    },
+    {
+      "tagIndex": 30,
+      "globalName": "flowerTimeout"
+    }
+  ]
+}
