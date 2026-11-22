@@ -37,15 +37,16 @@ import java.util.List;
 // (readJson = true) or, like PathPlanner, hand in the route uploaded to PathServer.
 //
 // Tags:
-//   velocity, pause            built into PathPlanRunner / PedroPathBuilder
+//   velocity, pause, timeout   built into PathPlanRunner / PedroPathBuilder
 //   intake                     > 0 runs intake + transfer in, < 0 reverses, 0 stops
+//   flower                     > 0 up (open), 0 down (closed) to pick up from a FLOWER
 //   autoAim                    face the CELL and keep both shooters aimed on this segment
 //   pollenVelocity, nectarVelocity   set that flywheel's velocity (ticks/s)
 //   pollenHood, nectarHood           set that hood's servo position (0 to 1)
 //   shoot                      stop at the node, turn to the CELL and shoot for <value> seconds
 //   startShoot / endShoot      shoot while moving between the two tags
-// Shooting uses the same rules as TeleOp: blockers open while aimed at the CELL, and once they are
-// open the intake feeds except while a flywheel is below speed.
+// Shooting uses the same rules as TeleOp: blockers open while aimed at the CELL, and the intake
+// feeds except while a flywheel is below speed.
 @Config
 public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandler {
     // Where the robot was when Auto ended, so TeleOp starts from there instead of a guessed pose
@@ -175,16 +176,17 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         return (curve, t) -> Math.toRadians(autoAimer.getAimHeading());
     }
 
-    // One loop of shooting, same rules as TeleOp: spin up to the closest shot point, open the blockers
-    // while aimed, and once they are open feed (after the delay) except while a flywheel is below speed.
+    // One loop of shooting, same rules as TeleOp: set the shooters for where the robot is, open the blockers
+    // while aimed, and feed (after the delay) except while a flywheel is below speed.
     private void shootLoop(double delayLeft) {
         autoAimer.aimShooters();
-        if (autoAimer.isHeadingOnTarget()) {
+        boolean aimed = autoAimer.isHeadingOnTarget();
+        if (aimed) {
             robot.openBlockers();
         } else {
             robot.closeBlockers();
         }
-        if (robot.blockersOpen() && delayLeft <= 0 && !robot.pollen.isBelowSpeed() && !robot.nectar.isBelowSpeed()) {
+        if (aimed && delayLeft <= 0 && !robot.pollen.isBelowSpeed() && !robot.nectar.isBelowSpeed()) {
             robot.intake.in();
         } else {
             robot.intake.stop();
@@ -210,6 +212,12 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         switch (tag.name) {
             case "intake":
                 return Commands.instant(() -> setIntake(tag.value));
+
+            case "flower":
+                return Commands.instant(() -> {
+                    if (tag.value > 0) robot.flower.open();
+                    else robot.flower.close();
+                });
 
             case "autoAim":
                 // Heading is handled by the interpolator; keep both shooters aimed while this

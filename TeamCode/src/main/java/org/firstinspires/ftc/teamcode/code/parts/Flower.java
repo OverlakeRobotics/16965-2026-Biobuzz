@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 @Config
 public class Flower {
     public static double openPos = 0.32;
-    public static double closedPos = 0.02;
+    public static double closedPos = 0;
 
     private final Servo left;
     private final Servo right;

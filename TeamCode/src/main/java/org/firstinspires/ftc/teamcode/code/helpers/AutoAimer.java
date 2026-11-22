@@ -18,9 +18,9 @@ import java.util.function.Supplier;
 // Both shooters face out the robot's LEFT side and fire into the same CELL at the same time.
 @Config
 public class AutoAimer {
-    // Where each shooter's exit sits on the robot, inches in front of the robot center (CAD).
-    // Nectar is in front of center and pollen behind it.
-    public static double nectarForwardOffset = 3.732;
+    // Where the pollen exit sits on the robot: on the front-to-back midline, inches in front of the robot
+    // center (CAD), so behind it. Aiming is done for pollen, the shooter the headings were tuned with; the
+    // nectar exit is 6.56 in further forward, so nectar lands that far to the side.
     public static double pollenForwardOffset = -2.828;
     // Height of the ball's exit above the tiles (CAD), for the shot calculation. Treated as the same for
     // both shooters at every hood angle.
@@ -28,8 +28,6 @@ public class AutoAimer {
 
     // How close the heading has to be to the aim heading to shoot (degrees)
     public static double headingTolerance = 3;
-    // How close the robot has to be to a ShotTable spot to shoot (inches)
-    public static double positionTolerance = 6;
 
     private final RobotHardware robot;
     private final Supplier<Pose2D> pose;
@@ -50,43 +48,58 @@ public class AutoAimer {
 
     // The CELL to shoot at: the one on the robot's half of the field (the other one can't be scored from here)
     public FieldMap.TargetSide getActiveSide() {
-        Pose2D bluePose = FieldMap.forAlliance(pose.get(), isRed);
-        return bluePose.getX(DistanceUnit.INCH) > 0 ? FieldMap.LEFT : FieldMap.RIGHT;
+        return sideAt(robotPoint());
     }
 
-    public FieldMap.Point getAimPoint() {
-        return getAimPoint(getActiveSide());
+    private FieldMap.TargetSide sideAt(FieldMap.Point position) {
+        return FieldMap.forAlliance(position, isRed).x > 0 ? FieldMap.LEFT : FieldMap.RIGHT;
     }
 
     private FieldMap.Point getAimPoint(FieldMap.TargetSide side) {
         return FieldMap.forAlliance(side.aimPoint(), isRed);
     }
 
-    // The preset spot for a side (FieldMap.LEFT or RIGHT), already facing that side's CELL
-    public Pose2D getPresetPose(FieldMap.TargetSide side) {
-        FieldMap.Point preset = ShotTable.fromTableQuadrant(ShotTable.preset().position(), side, isRed);
-        return new Pose2D(DistanceUnit.INCH, preset.x, preset.y, AngleUnit.DEGREES,
-                getAimHeadingFrom(preset.x, preset.y, getAimPoint(side)));
+    private FieldMap.Point robotPoint() {
+        Pose2D current = pose.get();
+        return new FieldMap.Point(current.getX(DistanceUnit.INCH), current.getY(DistanceUnit.INCH));
+    }
+
+    // A pose at a field position (e.g. a ShotTable spot), turned to shoot from there
+    public Pose2D getAimedPose(FieldMap.Point position) {
+        return new Pose2D(DistanceUnit.INCH, position.x, position.y, AngleUnit.DEGREES, getAimHeadingAt(position));
+    }
+
+    // A ShotTable spot on a side (FieldMap.LEFT or RIGHT), turned to shoot from there
+    public Pose2D getPresetPose(FieldMap.TargetSide side, ShotTable.ShotPoint preset) {
+        return getAimedPose(FieldMap.forAlliance(side.onThisSide(preset.position()), isRed));
     }
 
     // ---- heading -----------------------------------------------------------------------------
 
-    // Robot heading (degrees) that points the shooters (left side) at the CELL from where the robot is now
+    // Robot heading (degrees) to shoot from where the robot is now
     public double getAimHeading() {
-        Pose2D current = pose.get();
-        return getAimHeadingFrom(current.getX(DistanceUnit.INCH), current.getY(DistanceUnit.INCH), getAimPoint());
+        return getAimHeadingAt(robotPoint());
     }
 
-    // With the shooters at the robot center this is just bearing - 90. Since they sit forward/back of
-    // center, the robot turns a bit more or less so the line out of the shooters' average position
-    // passes through the CELL.
-    private double getAimHeadingFrom(double x, double y, FieldMap.Point aim) {
+    // Points the pollen exit at that half's CELL, then turns by the ShotTable heading offset (how far the
+    // tuned headings were turned from that). The offset comes from the robot (where the shooters sit and
+    // how the ball leaves them), not the field, so the robot turns the same way on every side. Checked on
+    // the field twice: turning the other way on the RIGHT side put the RIGHT shots off (11 degrees at the
+    // RIGHT Auto spot).
+    private double getAimHeadingAt(FieldMap.Point position) {
+        double offset = ShotTable.at(position, isRed).headingOffset();
+        return normalize(aimHeadingFrom(position.x, position.y, getAimPoint(sideAt(position))) + offset);
+    }
+
+    // Heading (degrees) that points the pollen exit (left side) straight at 'aim' from (x, y). With the
+    // exit at the robot center this is just bearing - 90. Since it sits behind center, the robot turns a
+    // bit less so the line out of the exit passes through 'aim'.
+    public static double aimHeadingFrom(double x, double y, FieldMap.Point aim) {
         double dx = aim.x - x;
         double dy = aim.y - y;
         double distance = Math.max(Math.hypot(dx, dy), 1e-6);
         double bearing = Math.toDegrees(Math.atan2(dy, dx));
-        double forwardOffset = (pollenForwardOffset + nectarForwardOffset) / 2;
-        double ratio = Math.max(-1, Math.min(1, forwardOffset / distance));
+        double ratio = Math.max(-1, Math.min(1, pollenForwardOffset / distance));
         return normalize(bearing - Math.toDegrees(Math.acos(ratio)));
     }
 
@@ -100,25 +113,12 @@ public class AutoAimer {
 
     // ---- shot settings -----------------------------------------------------------------------
 
-    // The ShotTable spot closest to the robot
+    // ShotTable settings for where the robot is now
     public ShotTable.ShotPoint getShot() {
-        Pose2D current = pose.get();
-        return ShotTable.closest(new FieldMap.Point(current.getX(DistanceUnit.INCH), current.getY(DistanceUnit.INCH)), isRed);
+        return ShotTable.at(robotPoint(), isRed);
     }
 
-    // How far (inches) the robot is from the closest ShotTable spot
-    public double getShotDistance() {
-        Pose2D current = pose.get();
-        FieldMap.Point robotPoint = ShotTable.toTableQuadrant(
-                new FieldMap.Point(current.getX(DistanceUnit.INCH), current.getY(DistanceUnit.INCH)), isRed);
-        return getShot().position().distanceTo(robotPoint);
-    }
-
-    public boolean isAtShotPoint() {
-        return getShotDistance() <= positionTolerance;
-    }
-
-    // Sets both flywheels and hoods to the closest shot point's settings
+    // Sets both flywheels and hoods to the ShotTable settings for where the robot is
     public void aimShooters() {
         aimShooters(0, 0);
     }
@@ -137,7 +137,7 @@ public class AutoAimer {
         return robot.shootersAtSpeed() && isHeadingOnTarget();
     }
 
-    private static double normalize(double degrees) {
+    public static double normalize(double degrees) {
         double a = degrees;
         while (a > 180) a -= 360;
         while (a <= -180) a += 360;
