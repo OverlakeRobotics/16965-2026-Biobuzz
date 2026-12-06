@@ -4,7 +4,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.Range;
 
 // Intake and transfer motors. They always run together: with a blocker open, running both feeds
-// balls into the shooters.
+// balls into the shooters. Their encoder connectors are used by the turret encoders (see RobotHardware),
+// so they run on plain power and never read their own encoders.
 public class Intake {
     // Power that pulls balls in. Reverse (spit out) is the negative of this.
     public static final double IN_POWER = -1;
@@ -15,6 +16,9 @@ public class Intake {
     public Intake(DcMotorEx intakeMotor, DcMotorEx transferMotor) {
         this.intakeMotor = intakeMotor;
         this.transferMotor = transferMotor;
+        // Without this, a motor left in RUN_USING_ENCODER would try to hold a speed using the turret's encoder
+        this.intakeMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        this.transferMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
         this.intakeMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.BRAKE);
         this.transferMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.BRAKE);
     }
@@ -35,13 +39,5 @@ public class Intake {
 
     public void stop() {
         setPower(0);
-    }
-
-    public double getIntakeVelocity() {
-        return intakeMotor.getVelocity();
-    }
-
-    public double getTransferVelocity() {
-        return transferMotor.getVelocity();
     }
 }

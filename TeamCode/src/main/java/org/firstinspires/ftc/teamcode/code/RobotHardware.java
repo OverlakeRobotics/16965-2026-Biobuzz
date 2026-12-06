@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.code;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -11,6 +12,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.code.parts.Flower;
 import org.firstinspires.ftc.teamcode.code.parts.Intake;
 import org.firstinspires.ftc.teamcode.code.parts.Shooter;
+import org.firstinspires.ftc.teamcode.code.parts.Turret;
 import org.firstinspires.ftc.teamcode.components.GoBildaPinpointOdometry;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 
@@ -25,6 +27,8 @@ public class RobotHardware {
 
     public final Shooter pollen;
     public final Shooter nectar;
+    public final Turret pollenTurret;
+    public final Turret nectarTurret;
     public final Intake intake;
     public final Flower flower;
 
@@ -48,10 +52,19 @@ public class RobotHardware {
         nectar = new Shooter(flywheelN, hoodN, hardwareMap.get(Servo.class, "blockerN"), nectarPIDF,
                 17.04);   // hood angle at servo position 0 (CAD)
 
-        intake = new Intake(
-                hardwareMap.get(DcMotorEx.class, "intake"),
-                hardwareMap.get(DcMotorEx.class, "transfer")
-        );
+        DcMotorEx intakeMotor = hardwareMap.get(DcMotorEx.class, "intake");
+        DcMotorEx transferMotor = hardwareMap.get(DcMotorEx.class, "transfer");
+        intake = new Intake(intakeMotor, transferMotor);
+
+        // Turret encoders are plugged into the intake (pollen) and transfer (nectar) motors' encoder
+        // connectors, which those motors don't use. Ratios are belt teeth from CAD: each encoder has a 24T
+        // pulley, the pollen turret ring has 162T and the nectar ring 208T. Axis offsets are from the robot
+        // center (CAD): nectar's turret is in front, pollen's behind.
+        // TODO: check each servo direction and encoder sign on the robot (CCW turn = angle going up).
+        pollenTurret = new Turret(hardwareMap.get(CRServo.class, "turretP"), intakeMotor,
+                162.0 / 24, 1, -3.508, 0.125);
+        nectarTurret = new Turret(hardwareMap.get(CRServo.class, "turretN"), transferMotor,
+                208.0 / 24, 1, 4.858, 0);
 
         // flowerR is mounted mirrored, so reversing it lets both servos use the same positions
         Servo flowerR = hardwareMap.get(Servo.class, "flowerR");
@@ -89,8 +102,15 @@ public class RobotHardware {
         nectar.close();
     }
 
-    // Both flywheels at their target speed and both hoods at their target angle
+    // Call with both turrets pointed straight forward (Auto, or TeleOp without Auto first)
+    public void zeroTurrets() {
+        pollenTurret.zero();
+        nectarTurret.zero();
+    }
+
+    // Both turrets on their targets, both flywheels at their target speed and both hoods at their target angle
     public boolean shootersReady() {
-        return pollen.isAtSpeed() && nectar.isAtSpeed() && pollen.isHoodAtAngle() && nectar.isHoodAtAngle();
+        return pollenTurret.isOnTarget() && nectarTurret.isOnTarget()
+                && pollen.isAtSpeed() && nectar.isAtSpeed() && pollen.isHoodAtAngle() && nectar.isHoodAtAngle();
     }
 }
