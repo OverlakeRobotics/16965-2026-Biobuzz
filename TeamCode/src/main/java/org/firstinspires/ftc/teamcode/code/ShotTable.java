@@ -1,99 +1,108 @@
 package org.firstinspires.ftc.teamcode.code;
 
-import org.firstinspires.ftc.teamcode.code.helpers.AutoAimer;
-
 import java.util.function.ToDoubleFunction;
 
-// Shooter settings tuned at spots on the field (with ShotTuner): the robot heading that scored, and each
-// shooter's velocity and hood angle. Between spots every setting is interpolated by position, so the
-// shooters are set for wherever the robot is. Position matters, not just distance to the CELL: tuned spots
-// the same distance away needed different settings.
+// Shooter settings at spots on the field, one table per shooter: where that shooter's turret was, how far
+// the turret was turned from straight at the CELL, the flywheel velocity and the hood angle. Between spots
+// every setting is interpolated by position, so each shooter is set for wherever its turret is. Position
+// matters, not just distance to the CELL: spots the same distance away needed different settings.
 //
 // Only written for ONE quadrant: the blue half, LEFT CELL side (+X, +Y). The field is symmetric, so the
 // same spots work in the other three quadrants: RIGHT side mirrors x, red rotates 180 degrees.
 // toTableQuadrant does the conversion, so nothing here needs duplicating.
 public class ShotTable {
-    private static final double UNTUNED = Double.NaN;
+    // TODO: every value here is an ESTIMATE for the turret shooters; tune each one with ShotTuner.
+    // The first six spots are the ones tuned on the fixed (non-turret) shooters, moved to where pollen's exit
+    // was for each shot, with the robot heading that scored turned into a turret aim offset. The rest fill
+    // in the drivers' shooting region (red field X -72 to -38, Y -72 to 44.6, and its mirror images) from a
+    // fit of those six: velocity = 1294 + 6.2 ticks/s per inch from the CELL, hood 19.2 degrees out to 46 in
+    // and 16.2 from 60 in (the two angles the tuned spots used), aim offset interpolated from the tuned spots.
+    // Nectar has the same flywheel and hood, so it starts from the same values; its hood can't go below
+    // 17.04 degrees (servo position 0).
+    //
+    // Copying from the ShotTuner screen: each shooter's "entry" line is a row for its table, in order
+    // (already moved into this quadrant from either side of the HIVE).
+    public static final ShotPoint[] POLLEN = {
+            //            x      y      aim     velocity  hood
+            new ShotPoint(57.6,  55.3,  11.0,   1736,     16.2),
+            new ShotPoint(44.4,  37.4,  0.3,    1547,     19.2),
+            new ShotPoint(50.8,  0.9,   -14.2,  1519,     19.2),
+            new ShotPoint(55.3,  -4.5,  -4.1,   1575,     19.2),
+            new ShotPoint(63.6,  -26.2, 2.7,    1652,     16.2),
+            new ShotPoint(55.1,  -33.3, 10.2,   1652,     16.2),
+            new ShotPoint(50.0,  30.0,  0.1,    1542,     19.2),
+            new ShotPoint(40.0,  30.0,  0.1,    1488,     19.2),
+            new ShotPoint(40.0,  50.0,  3.0,    1575,     19.2),
+            new ShotPoint(52.0,  52.0,  9.1,    1632,     17.3),
+            new ShotPoint(52.0,  -40.0, 8.0,    1698,     16.2),
+            new ShotPoint(40.0,  -40.0, 4.9,    1660,     16.4),
+            new ShotPoint(40.0,  -22.0, 0.7,    1565,     19.2),
+            new ShotPoint(40.0,  -5.0,  -7.0,   1491,     19.2),
+    };
 
-    // Tuned spots, anywhere on the field. A setting that isn't tuned at a spot is UNTUNED and left out of
-    // that setting's interpolation (so far only pollen and the heading are tuned;
-    // nectar has one placeholder spot so its settings aren't NaN, which the hood servo rejects).
-    //
-    // Copying from the ShotTuner screen: x, y, heading from the "ShotTable entry" line  (already moved into
-    // this quadrant from either side of the HIVE); velocities = the target ticks/s, hood angles = the
-    // degrees in brackets. Pollen and nectar keep their own values on every side: on the RIGHT side they
-    // swap front/back, but that changes their distance to the CELL by under an inch.
-    //
-    // TODO: the drivers shoot from red field X -72 to -38, Y -72 to 44.6 (and its mirror images). Places in
-    // there still far from a tuned spot, as red field X, Y on the ShotTuner screen; each leaves room for the
-    // robot to turn all the way around: (-50, -30), (-40, -30), (-40, -50), the corner (-52, -52),
-    // (-52, 40), (-40, 40), (-40, 22), (-40, 5).
-    public static final ShotPoint[] POINTS = {
-            //            x      y      heading pollen vel/hood   nectar vel/hood
-            new ShotPoint(55.3,  56.9,  144.8,  1736, 16.2,       1200, 17.04),   // TODO: nectar placeholder, not tuned
-            new ShotPoint(42.6,  39.6,  128.6,  1547, 19.2,       UNTUNED, UNTUNED),
-            new ShotPoint(52.3,  3.3,   57.8,   1519, 19.2,       UNTUNED, UNTUNED),
-            new ShotPoint(56.6,  -2.0,  63.2,   1575, 19.2,       UNTUNED, UNTUNED),
-            new ShotPoint(65.2,  -23.9, 54.6,   1652, 16.2,       UNTUNED, UNTUNED),
-            new ShotPoint(56.8,  -31.1, 52.1,   1652, 16.2,       UNTUNED, UNTUNED),
+    public static final ShotPoint[] NECTAR = {
+            //            x      y      aim     velocity  hood
+            new ShotPoint(57.6,  55.3,  11.0,   1736,     17.04),
+            new ShotPoint(44.4,  37.4,  0.3,    1547,     19.2),
+            new ShotPoint(50.8,  0.9,   -14.2,  1519,     19.2),
+            new ShotPoint(55.3,  -4.5,  -4.1,   1575,     19.2),
+            new ShotPoint(63.6,  -26.2, 2.7,    1652,     17.04),
+            new ShotPoint(55.1,  -33.3, 10.2,   1652,     17.04),
+            new ShotPoint(50.0,  30.0,  0.1,    1542,     19.2),
+            new ShotPoint(40.0,  30.0,  0.1,    1488,     19.2),
+            new ShotPoint(40.0,  50.0,  3.0,    1575,     19.2),
+            new ShotPoint(52.0,  52.0,  9.1,    1632,     17.3),
+            new ShotPoint(52.0,  -40.0, 8.0,    1698,     17.04),
+            new ShotPoint(40.0,  -40.0, 4.9,    1660,     17.04),
+            new ShotPoint(40.0,  -22.0, 0.7,    1565,     19.2),
+            new ShotPoint(40.0,  -5.0,  -7.0,   1491,     19.2),
     };
 
     public static final class ShotPoint {
-        public final double x, y;                              // blue, LEFT side quadrant (inches)
-        public final double heading;                           // robot heading that scored, same quadrant (degrees)
-        public final double pollenVelocity, pollenHoodAngle;   // ticks/s, degrees
-        public final double nectarVelocity, nectarHoodAngle;
+        public final double x, y;         // the turret's axis, blue LEFT side quadrant (inches)
+        // How far the turret is turned from pointing straight at the CELL (degrees, counter-clockwise
+        // positive). Same sign on the RIGHT side: like the old heading offset, it comes from the shooter
+        // (how the ball leaves it), not the field.
+        public final double aimOffset;
+        public final double velocity;     // ticks/s
+        public final double hoodAngle;    // degrees
 
-        public ShotPoint(double x, double y, double heading, double pollenVelocity, double pollenHoodAngle,
-                         double nectarVelocity, double nectarHoodAngle) {
+        public ShotPoint(double x, double y, double aimOffset, double velocity, double hoodAngle) {
             this.x = x;
             this.y = y;
-            this.heading = heading;
-            this.pollenVelocity = pollenVelocity;
-            this.pollenHoodAngle = pollenHoodAngle;
-            this.nectarVelocity = nectarVelocity;
-            this.nectarHoodAngle = nectarHoodAngle;
+            this.aimOffset = aimOffset;
+            this.velocity = velocity;
+            this.hoodAngle = hoodAngle;
         }
 
         public FieldMap.Point position() {
             return new FieldMap.Point(x, y);
         }
-
-        // How far the heading is turned from pointing the shooters straight at the CELL (degrees,
-        // counter-clockwise positive). Kept as a turn, not a heading, so it can be interpolated between spots.
-        public double headingOffset() {
-            return AutoAimer.normalize(heading - AutoAimer.aimHeadingFrom(x, y, FieldMap.LEFT.aimPoint()));
-        }
     }
 
-    // Settings for a robot position. Each one is interpolated on its own over the spots where it's tuned;
-    // the heading offset is 0 (straight at the CELL) if no spot has a heading.
-    public static ShotPoint at(FieldMap.Point robotPosition, boolean isRed) {
-        FieldMap.Point p = toTableQuadrant(robotPosition, isRed);
-        double straightAtCell = AutoAimer.aimHeadingFrom(p.x, p.y, FieldMap.LEFT.aimPoint());
+    // Settings for a turret at a field position, from that shooter's table
+    public static ShotPoint at(ShotPoint[] table, FieldMap.Point turretPosition, boolean isRed) {
+        FieldMap.Point p = toTableQuadrant(turretPosition, isRed);
         return new ShotPoint(p.x, p.y,
-                straightAtCell + interpolate(p, ShotPoint::headingOffset, 0),
-                interpolate(p, spot -> spot.pollenVelocity, UNTUNED),
-                interpolate(p, spot -> spot.pollenHoodAngle, UNTUNED),
-                interpolate(p, spot -> spot.nectarVelocity, UNTUNED),
-                interpolate(p, spot -> spot.nectarHoodAngle, UNTUNED));
+                interpolate(table, p, spot -> spot.aimOffset),
+                interpolate(table, p, spot -> spot.velocity),
+                interpolate(table, p, spot -> spot.hoodAngle));
     }
 
-    // Inverse-distance-squared average of one setting over the spots where it's tuned: standing on a spot
-    // gives exactly its value, and in between the closest spots count the most. 'untuned' if no spot has it.
-    private static double interpolate(FieldMap.Point p, ToDoubleFunction<ShotPoint> setting, double untuned) {
+    // Inverse-distance-squared average of one setting over the table's spots: standing on a spot gives
+    // exactly its value, and in between the closest spots count the most
+    private static double interpolate(ShotPoint[] table, FieldMap.Point p, ToDoubleFunction<ShotPoint> setting) {
         double weightedSum = 0;
         double totalWeight = 0;
-        for (ShotPoint spot : POINTS) {
+        for (ShotPoint spot : table) {
             double value = setting.applyAsDouble(spot);
-            if (Double.isNaN(value)) continue;
             double distance = spot.position().distanceTo(p);
             if (distance < 0.01) return value;
             double weight = 1 / (distance * distance);
             weightedSum += weight * value;
             totalWeight += weight;
         }
-        return totalWeight > 0 ? weightedSum / totalWeight : untuned;
+        return weightedSum / totalWeight;
     }
 
     // Field position -> the matching spot in the table's quadrant

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.code.helpers;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -8,26 +9,22 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.code.FieldMap;
 import org.firstinspires.ftc.teamcode.code.RobotHardware;
 import org.firstinspires.ftc.teamcode.code.ShotTable;
+import org.firstinspires.ftc.teamcode.code.parts.Shooter;
+import org.firstinspires.ftc.teamcode.code.parts.Turret;
 
 import java.util.function.Supplier;
 
-// Aiming math, shared by TeleOp and Auto: which CELL to shoot at, which way to face, how fast to spin
-// each flywheel and where to put each hood. Field positions come from FieldMap, shooter settings from
+// Aiming math, shared by TeleOp and Auto: which CELL to shoot at, where to turn each turret, how fast to
+// spin each flywheel and where to put each hood. Field positions come from FieldMap, shooter settings from
 // ShotTable.
 //
-// Both shooters face out the robot's LEFT side and fire into the same CELL at the same time.
+// Each shooter is on its own turret and aims on its own, from where its turret is on the field; both fire
+// into the same CELL at the same time.
 @Config
 public class AutoAimer {
-    // Where each shooter's exit sits on the robot, inches in front of the robot center (CAD).
-    // Nectar is in front of center and pollen behind it.
-    public static double nectarForwardOffset = 3.732;
-    public static double pollenForwardOffset = -2.828;
-    // Height of the ball's exit above the tiles (CAD), for the shot calculation. Treated as the same for
-    // both shooters at every hood angle.
-    public static final double LAUNCH_HEIGHT = 15.039;
-
-    // How close the heading has to be to the aim heading to shoot (degrees)
-    public static double headingTolerance = 3;
+    // How far inside the turrets' reach getShootingHeading keeps the CELL (degrees). Covers the turrets
+    // sitting a few inches off the robot center, so they see the CELL at a slightly different angle.
+    public static double reachMargin = 10;
 
     private final RobotHardware robot;
     private final Supplier<Pose2D> pose;
@@ -48,15 +45,13 @@ public class AutoAimer {
 
     // The CELL to shoot at: the one on the robot's half of the field (the other one can't be scored from here)
     public FieldMap.TargetSide getActiveSide() {
-        return sideAt(robotPoint());
+        return FieldMap.forAlliance(robotPoint(), isRed).x > 0 ? FieldMap.LEFT : FieldMap.RIGHT;
     }
 
-    private FieldMap.TargetSide sideAt(FieldMap.Point position) {
-        return FieldMap.forAlliance(position, isRed).x > 0 ? FieldMap.LEFT : FieldMap.RIGHT;
-    }
-
-    private FieldMap.Point getAimPoint(FieldMap.TargetSide side) {
-        return FieldMap.forAlliance(side.aimPoint(), isRed);
+    // Field heading (degrees) from 'from' to the active CELL's aim point
+    private double bearingToCell(FieldMap.Point from) {
+        FieldMap.Point aim = FieldMap.forAlliance(getActiveSide().aimPoint(), isRed);
+        return Math.toDegrees(Math.atan2(aim.y - from.y, aim.x - from.x));
     }
 
     private FieldMap.Point robotPoint() {
@@ -64,88 +59,59 @@ public class AutoAimer {
         return new FieldMap.Point(current.getX(DistanceUnit.INCH), current.getY(DistanceUnit.INCH));
     }
 
-    // A pose at a field position (e.g. a ShotTable spot), turned to shoot from there
-    public Pose2D getAimedPose(FieldMap.Point position) {
-        return new Pose2D(DistanceUnit.INCH, position.x, position.y, AngleUnit.DEGREES, getAimHeadingAt(position));
+    // ---- turrets -----------------------------------------------------------------------------
+
+    // Where a turret's axis is on the field right now
+    public FieldMap.Point turretPosition(Turret turret) {
+        Pose2D current = pose.get();
+        double heading = current.getHeading(AngleUnit.RADIANS);
+        double cos = Math.cos(heading);
+        double sin = Math.sin(heading);
+        return new FieldMap.Point(
+                current.getX(DistanceUnit.INCH) + turret.forwardOffset * cos - turret.leftOffset * sin,
+                current.getY(DistanceUnit.INCH) + turret.forwardOffset * sin + turret.leftOffset * cos);
+    }
+
+    // A turret's position as a ShotTable entry (blue, LEFT quadrant), from any side of the field
+    public FieldMap.Point getTablePosition(Turret turret) {
+        return ShotTable.toTableQuadrant(turretPosition(turret), isRed);
+    }
+
+    // Turns a turret straight at the CELL plus aimOffset (degrees, counter-clockwise). One control step:
+    // call every loop.
+    public void aimTurret(Turret turret, double aimOffset) {
+        double straightAtCell = bearingToCell(turretPosition(turret)) - pose.get().getHeading(AngleUnit.DEGREES);
+        turret.aimAt(normalize(straightAtCell + aimOffset));
+    }
+
+    // ShotTable settings for where a turret is now
+    public ShotTable.ShotPoint getShot(Turret turret, ShotTable.ShotPoint[] table) {
+        return ShotTable.at(table, turretPosition(turret), isRed);
+    }
+
+    // Turns both turrets at the CELL and sets both flywheels and hoods, each from its ShotTable for where its
+    // turret is. Each flywheel's velocity is raised (or lowered) by an offset in ticks/s. Call every loop:
+    // the turrets are steered here.
+    public void aim(double pollenOffset, double nectarOffset) {
+        aim(robot.pollenTurret, robot.pollen, ShotTable.POLLEN, pollenOffset);
+        aim(robot.nectarTurret, robot.nectar, ShotTable.NECTAR, nectarOffset);
+    }
+
+    private void aim(Turret turret, Shooter shooter, ShotTable.ShotPoint[] table, double velocityOffset) {
+        ShotTable.ShotPoint shot = getShot(turret, table);
+        aimTurret(turret, shot.aimOffset);
+        shooter.setVelocity(shot.velocity + velocityOffset);
+        shooter.setHoodAngle(shot.hoodAngle);
     }
 
     // ---- heading -----------------------------------------------------------------------------
 
-    // Robot heading (degrees) to shoot from where the robot is now
-    public double getAimHeading() {
-        return getAimHeadingAt(robotPoint());
-    }
-
-    // Points the shooters at that half's CELL, then turns by the ShotTable heading offset (how far the
-    // tuned headings were turned from that). The offset comes from the robot (where the shooters sit and
-    // how the ball leaves them), not the field, so the robot turns the same way on every side.
-    private double getAimHeadingAt(FieldMap.Point position) {
-        return normalize(straightAtCell(position) + ShotTable.at(position, isRed).headingOffset());
-    }
-
-    // The robot's pose written as a ShotTable.POINTS entry (blue, LEFT quadrant), from any side of the
-    // field: the position moved into the table's quadrant, the heading kept as the same turn from straight
-    // at the CELL. The reverse of getAimHeadingAt, so a heading tuned on any side gives back that heading.
-    public Pose2D getTablePose() {
-        FieldMap.Point position = robotPoint();
-        double offset = pose.get().getHeading(AngleUnit.DEGREES) - straightAtCell(position);
-        FieldMap.Point table = ShotTable.toTableQuadrant(position, isRed);
-        return new Pose2D(DistanceUnit.INCH, table.x, table.y, AngleUnit.DEGREES,
-                normalize(aimHeadingFrom(table.x, table.y, FieldMap.LEFT.aimPoint()) + offset));
-    }
-
-    // Heading that points the shooters straight at the CELL of that position's half
-    private double straightAtCell(FieldMap.Point position) {
-        return aimHeadingFrom(position.x, position.y, getAimPoint(sideAt(position)));
-    }
-
-    // Heading (degrees) that points the shooters (left side) straight at 'aim' from (x, y). With the
-    // shooters at the robot center this is just bearing - 90. Since they sit forward/back of center, the
-    // robot turns a bit more or less so the line out of the shooters' average position passes through 'aim'.
-    public static double aimHeadingFrom(double x, double y, FieldMap.Point aim) {
-        double dx = aim.x - x;
-        double dy = aim.y - y;
-        double distance = Math.max(Math.hypot(dx, dy), 1e-6);
-        double bearing = Math.toDegrees(Math.atan2(dy, dx));
-        double forwardOffset = (pollenForwardOffset + nectarForwardOffset) / 2;
-        double ratio = Math.max(-1, Math.min(1, forwardOffset / distance));
-        return normalize(bearing - Math.toDegrees(Math.acos(ratio)));
-    }
-
-    public double getHeadingError() {
-        return normalize(getAimHeading() - pose.get().getHeading(AngleUnit.DEGREES));
-    }
-
-    public boolean isHeadingOnTarget() {
-        return Math.abs(getHeadingError()) <= headingTolerance;
-    }
-
-    // ---- shot settings -----------------------------------------------------------------------
-
-    // ShotTable settings for where the robot is now
-    public ShotTable.ShotPoint getShot() {
-        return ShotTable.at(robotPoint(), isRed);
-    }
-
-    // Sets both flywheels and hoods to the ShotTable settings for where the robot is
-    public void aimShooters() {
-        aimShooters(0, 0);
-    }
-
-    // Same, with each flywheel's velocity raised (or lowered) by an offset in ticks/s
-    public void aimShooters(double pollenOffset, double nectarOffset) {
-        ShotTable.ShotPoint shot = getShot();
-        robot.setShooterVelocities(shot.pollenVelocity + pollenOffset, shot.nectarVelocity + nectarOffset);
-        robot.pollen.setHoodAngle(shot.pollenHoodAngle);
-        robot.nectar.setHoodAngle(shot.nectarHoodAngle);
-    }
-
-    // ---- ready -------------------------------------------------------------------------------
-
-    // The only time the blockers open: turned to the aim heading, and both flywheels and hoods at the
-    // settings for where the robot is (call after aimShooters, so the targets are for this position)
-    public boolean readyToShoot() {
-        return isHeadingOnTarget() && robot.shootersReady();
+    // Robot heading to shoot from here, starting from 'heading': the same heading if the CELL is within the
+    // turrets' reach, otherwise turned just enough to bring it in (it was behind the robot)
+    public double getShootingHeading(double heading) {
+        double cellAngle = normalize(bearingToCell(robotPoint()) - heading);
+        double reachable = Range.clip(cellAngle, Turret.minAngle + reachMargin, Turret.maxAngle - reachMargin);
+        return normalize(heading + cellAngle - reachable);
     }
 
     public static double normalize(double degrees) {

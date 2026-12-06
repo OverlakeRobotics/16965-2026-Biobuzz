@@ -8,7 +8,6 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.ivy.commands.Commands;
 import com.pedropathing.math.Pose;
-import com.pedropathing.paths.interpolator.Interpolator;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -36,16 +35,17 @@ import java.util.List;
 // and runs the robot-specific tags as Ivy commands. Subclasses either point jsonFilename at an asset
 // (readJson = true) or, like PathPlanner, hand in the route uploaded to PathServer.
 //
+// Like TeleOp, the turrets always point at the CELL and the flywheels and hoods are always set by the
+// ShotTable for where each turret is, so the robot doesn't have to face anywhere to shoot.
+//
 // Tags:
 //   velocity, pause            built into PathPlanRunner / PedroPathBuilder
 //   intake                     > 0 runs intake + transfer in, < 0 reverses, 0 stops
-//   autoAim                    face the CELL and keep both shooters aimed on this segment
-//   pollenVelocity, nectarVelocity   set that flywheel's velocity (ticks/s)
-//   pollenHood, nectarHood           set that hood's servo position (0 to 1)
-//   shoot                      stop at the node, turn to the CELL and shoot for <value> seconds
+//   shoot                      stop at the node and shoot for <value> seconds (turning only if the CELL is
+//                              behind the robot, out of the turrets' reach)
 //   startShoot / endShoot      shoot while moving between the two tags
-// Shooting uses the same rule as TeleOp: blockers open and the intake feeds only while ready (heading,
-// both flywheel speeds and both hood angles right for where the robot is).
+// Shooting uses the same rule as TeleOp: blockers open and the intake feeds only while ready (both turrets
+// on the CELL, both flywheel speeds and both hood angles right for where each turret is).
 @Config
 public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandler {
     // Where the robot was when Auto ended, so TeleOp starts from there instead of a guessed pose
@@ -95,6 +95,8 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
 
         robot = new RobotHardware(hardwareMap);
         autoAimer = new AutoAimer(robot, odometry::getPosition, false);
+        // The turrets must be pointed straight forward at init
+        robot.zeroTurrets();
     }
 
     @Override
@@ -127,9 +129,6 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
             for (PathServer.Tag t : tags) if ("shoot".equals(t.name) && t.value > 0) return true;
             return false;
         };
-        // Segments tagged autoAim keep the shooters (left side) pointed at the CELL
-        options.headings = (segmentIndex, segment, tags, startH, endH) ->
-                PedroPathBuilder.hasTag(tags, "autoAim") ? autoAimInterpolator() : null;
 
         chunks = PedroPathBuilder.build(route, options);
         routeCommand = PathPlanRunner.build(follower, chunks, this);
@@ -146,6 +145,8 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
     @Override
     public void loop() {
         follower.update();
+        // Before the commands, so shooting checks targets set for where the robot is now
+        autoAimer.aim(0, 0);
         Scheduler.execute();
 
         Pose2D pos = odometry.getPosition();
@@ -155,7 +156,9 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         telemetry.addData("Sub-path", follower.pathIndex());
         telemetry.addData("Route done", routeCommand != null && !routeCommand.isScheduled());
         telemetry.addData("Target side", autoAimer.getActiveSide().name);
-        telemetry.addData("Ready to shoot", autoAimer.readyToShoot());
+        telemetry.addData("Ready to shoot", robot.shootersReady());
+        robot.pollenTurret.addTelemetry(telemetry, "Pollen");
+        robot.nectarTurret.addTelemetry(telemetry, "Nectar");
         robot.pollen.addTelemetry(telemetry, "Pollen");
         robot.nectar.addTelemetry(telemetry, "Nectar");
         telemetry.update();
@@ -168,18 +171,12 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         if (follower != null) follower.stop();
     }
 
-    // ---- aiming helpers -------------------------------------------------------------------
+    // ---- shooting helpers -----------------------------------------------------------------
 
-    // Heading interpolator that always returns the heading AutoAimer wants (radians).
-    private Interpolator autoAimInterpolator() {
-        return (curve, t) -> Math.toRadians(autoAimer.getAimHeading());
-    }
-
-    // One loop of shooting, same rule as TeleOp: set the shooters for where the robot is, then open the
-    // blockers and feed (after the delay) only while ready.
+    // One loop of shooting, same rule as TeleOp: open the blockers and feed (after the delay) only while
+    // ready. The turrets, flywheels and hoods were already aimed this loop.
     private void shootLoop(double delayLeft) {
-        autoAimer.aimShooters();
-        boolean ready = autoAimer.readyToShoot();
+        boolean ready = robot.shootersReady();
         if (ready) {
             robot.openBlockers();
         } else {
@@ -212,25 +209,6 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
             case "intake":
                 return Commands.instant(() -> setIntake(tag.value));
 
-            case "autoAim":
-                // Heading is handled by the interpolator; keep both shooters aimed while this
-                // segment is being followed.
-                return Command.build()
-                        .setExecute(autoAimer::aimShooters)
-                        .setDone(() -> ctx == null || ctx.segmentPassed());
-
-            case "pollenVelocity":
-                return Commands.instant(() -> robot.pollen.setVelocity(tag.value));
-
-            case "nectarVelocity":
-                return Commands.instant(() -> robot.nectar.setVelocity(tag.value));
-
-            case "pollenHood":
-                return Commands.instant(() -> robot.pollen.setHoodPosition(tag.value));
-
-            case "nectarHood":
-                return Commands.instant(() -> robot.nectar.setHoodPosition(tag.value));
-
             case "shoot":
                 if (tag.value <= 0) return null;
                 return shoot(tag.value, ctx);
@@ -250,8 +228,8 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         }
     }
 
-    // Stopped shooting sequence: hold the node turned toward the CELL, spin up, feed once ready, and
-    // close again after <seconds>.
+    // Stopped shooting sequence: hold the node (turned only if the turrets can't reach the CELL from its
+    // heading), feed once ready, and close again after <seconds>.
     private Command shoot(double seconds, PathPlanRunner.TagContext ctx) {
         final ElapsedTime timer = new ElapsedTime();
         final Pose[] holdPose = new Pose[1];
@@ -262,9 +240,8 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
                 })
                 .setExecute(() -> {
                     shootLoop(shooterDelay - timer.seconds());
-                    // The shooters are fixed to the robot, so the whole robot turns to aim
-                    double wantedDeg = autoAimer.getAimHeading();
                     double currentDeg = Math.toDegrees(holdPose[0].heading());
+                    double wantedDeg = autoAimer.getShootingHeading(currentDeg);
                     if (Math.abs(normalize(wantedDeg - currentDeg)) > shootHeadingRetargetDeg) {
                         holdPose[0] = holdPose[0].withHeading(Math.toRadians(wantedDeg));
                         follower.hold(holdPose[0]);

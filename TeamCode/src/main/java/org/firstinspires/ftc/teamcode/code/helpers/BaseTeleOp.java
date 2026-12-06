@@ -17,17 +17,18 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 //
 // Controls (gamepad 1):
 //   Sticks         drive
-//   Y              turn in place to the aim heading for where the robot is (the ShotTable's tuned heading,
-//                  interpolated), then hold that spot and heading; any stick cancels
+//   Y              hold this spot and heading (turning only if the CELL is behind the robot, out of the
+//                  turrets' reach); any stick cancels
 //   Start + Back   (pressed together once) drive back to the TeleOp start pose around the field elements, then hold
 //                  there, so the OpMode can be stopped and re-inited from the same spot; any stick cancels
 //   D-pad up/down  pollen target speed +/- velocityStep (hold LT: nectar instead), on top of the ShotTable
-//   Hold RT        shoot: blockers open and the intake feeds only while ready (heading, both flywheel
-//                  speeds and both hood angles right for where the robot is)
+//   Hold RT        shoot: blockers open and the intake feeds only while ready (both turrets on the CELL,
+//                  both flywheel speeds and both hood angles right for where each turret is)
 //   B              toggle intake + transfer
 //   Hold A         reverse intake + transfer
 //   X              toggle the flower mechanism open/closed (starts open)
-// The flywheels and hoods are always set by the ShotTable for where the robot is, plus the D-pad offsets.
+// The turrets always point at the CELL, and the flywheels and hoods are always set by the ShotTable for
+// where each turret is, plus the D-pad offsets.
 @Config
 public abstract class BaseTeleOp extends OpMode {
     public static double driveVelocity = 2800;
@@ -49,7 +50,7 @@ public abstract class BaseTeleOp extends OpMode {
     protected OdometryHolonomicDrivetrain driveTrain;
     protected AutoAimer autoAimer;
 
-    protected boolean routing = false;       // driving to / holding the start pose, or turning to / holding the aim heading
+    protected boolean routing = false;       // driving to / holding the start pose, or holding the shooting spot
     protected boolean intakeOn = false;
     protected boolean shooting = false;
     // D-pad changes to the ShotTable velocities (ticks/s), kept for the rest of this TeleOp run
@@ -67,6 +68,11 @@ public abstract class BaseTeleOp extends OpMode {
         driveTrain = robot.createDrivetrain();
         driveTrain.setPositionP(positionP);
         autoAimer = new AutoAimer(robot, driveTrain::getPosition, isRedAlliance());
+        // After Auto the turrets are wherever Auto left them, and the hub kept their encoder counts.
+        // Otherwise they must be pointed straight forward now.
+        if (BaseAuto.lastPose == null) {
+            robot.zeroTurrets();
+        }
     }
 
     @Override
@@ -88,8 +94,8 @@ public abstract class BaseTeleOp extends OpMode {
         addTelemetry();
     }
 
-    // Start + Back starts a route back to the start pose; Y turns in place to the aim heading. Either way
-    // the robot then keeps holding that spot and heading (pushing back if bumped) until any stick moves.
+    // Start + Back starts a route back to the start pose; Y holds the spot the robot is on. Either way the
+    // robot then keeps holding that spot and heading (pushing back if bumped) until any stick moves.
     protected void handleAiming() {
         // Both press flags are read every loop so neither is left over from an earlier press. The route
         // starts once, on whichever button completes the pair, in either order, and keeps going after both
@@ -99,7 +105,7 @@ public abstract class BaseTeleOp extends OpMode {
         if ((startPressed || backPressed) && gamepad1.start && gamepad1.back) {
             routeTo(getDefaultStartPose());
         } else if (gamepad1.yWasPressed()) {
-            alignToShot();
+            holdForShot();
         }
 
         if (routing && sticksMoved()) {
@@ -114,13 +120,15 @@ public abstract class BaseTeleOp extends OpMode {
         routing = true;
     }
 
-    // Only turns: the robot stays where the driver put it, even next to a wall or the HIVE, so this
-    // doesn't route (routing would first move it away from anything close)
-    private void alignToShot() {
+    // The turrets do the aiming, so the robot only turns if the CELL is out of their reach. It stays where
+    // the driver put it, even next to a wall or the HIVE, so this doesn't route (routing would first move
+    // it away from anything close).
+    private void holdForShot() {
         Pose2D current = driveTrain.getPosition();
         driveTrain.setVelocity((int) routeVelocity);
         driveTrain.setPositionDrive(new Pose2D(DistanceUnit.INCH, current.getX(DistanceUnit.INCH),
-                current.getY(DistanceUnit.INCH), AngleUnit.DEGREES, autoAimer.getAimHeading()));
+                current.getY(DistanceUnit.INCH), AngleUnit.DEGREES,
+                autoAimer.getShootingHeading(current.getHeading(AngleUnit.DEGREES))));
         routing = true;
     }
 
@@ -166,14 +174,14 @@ public abstract class BaseTeleOp extends OpMode {
         }
     }
 
-    // Flywheels and hoods are always set by the ShotTable for where the robot is (plus the D-pad offsets).
-    // Holding RT shoots whenever ready; otherwise the intake does what B/A set.
+    // Turrets always aim, and flywheels and hoods are always set by the ShotTable for where each turret is
+    // (plus the D-pad offsets). Holding RT shoots whenever ready; otherwise the intake does what B/A set.
     protected void handleShooting() {
-        autoAimer.aimShooters(pollenOffset, nectarOffset);
+        autoAimer.aim(pollenOffset, nectarOffset);
 
         shooting = gamepad1.right_trigger > 0.3;
         if (shooting) {
-            if (autoAimer.readyToShoot()) {
+            if (robot.shootersReady()) {
                 robot.openBlockers();
                 robot.intake.in();
             } else {
@@ -200,8 +208,9 @@ public abstract class BaseTeleOp extends OpMode {
         telemetry.addData("Drive", isFieldCentric() ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
         telemetry.addData("Aim", !routing ? "MANUAL" : driveTrain.isDriving() ? "ROUTING" : "HOLDING");
         telemetry.addData("Target side", autoAimer.getActiveSide().name);
-        telemetry.addData("Heading error", autoAimer.getHeadingError());
-        telemetry.addData("Ready to shoot", autoAimer.readyToShoot());
+        telemetry.addData("Ready to shoot", robot.shootersReady());
+        robot.pollenTurret.addTelemetry(telemetry, "Pollen");
+        robot.nectarTurret.addTelemetry(telemetry, "Nectar");
         robot.pollen.addTelemetry(telemetry, "Pollen");
         robot.nectar.addTelemetry(telemetry, "Nectar");
         telemetry.addData("Speed offset", "Pollen %+.0f, Nectar %+.0f", pollenOffset, nectarOffset);
