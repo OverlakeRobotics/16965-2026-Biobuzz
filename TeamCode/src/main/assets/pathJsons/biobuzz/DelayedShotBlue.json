@@ -89,12 +89,6 @@
       "value": 17
     },
     {
-      "index": 0,
-      "segment": -1,
-      "name": "autoAim",
-      "value": 0
-    },
-    {
       "index": 2,
       "segment": 1,
       "name": "pause",

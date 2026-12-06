@@ -148,12 +148,6 @@
     {
       "index": 0,
       "segment": -1,
-      "name": "autoAim",
-      "value": 0
-    },
-    {
-      "index": 0,
-      "segment": -1,
       "name": "intake",
       "value": 1
     },
@@ -180,12 +174,6 @@
       "segment": 2,
       "name": "velocity",
       "value": 100
-    },
-    {
-      "index": 3,
-      "segment": 2,
-      "name": "autoAim",
-      "value": 0
     },
     {
       "index": 4,

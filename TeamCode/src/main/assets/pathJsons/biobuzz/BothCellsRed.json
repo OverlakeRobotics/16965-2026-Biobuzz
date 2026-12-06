@@ -146,12 +146,6 @@
   },
   "tags": [
     {
-      "index": 0,
-      "segment": -1,
-      "name": "autoAim",
-      "value": 0
-    },
-    {
       "index": 1,
       "segment": 0,
       "name": "pause",
@@ -174,12 +168,6 @@
       "segment": 2,
       "name": "velocity",
       "value": 100
-    },
-    {
-      "index": 4,
-      "segment": 3,
-      "name": "autoAim",
-      "value": 0
     },
     {
       "index": 5,
