@@ -9,6 +9,17 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :TeamCode:compileDebugJavaWithJavac -q
 ```
 
+## Robot configuration (on the Control Hub)
+
+The port configuration lives on the Control Hub, not in this repo, and is reached with `adb` (`~/Library/Android/sdk/platform-tools/adb`).
+
+- Connect: USB-C to the hub's USB-C port, battery on. `adb devices -l` should list `model:Control_Hub_v1_0`. If the Mac sees no USB device at all, the cable is power-only; swap it. Over Wi-Fi instead: join the hub's network, then `adb connect 192.168.43.1:5555`.
+- Configs are the XML files in `/sdcard/FIRST/`. Ours is `biobuzz test.xml` (the space means the path must be quoted). Which config is active can't be read over adb (the app's settings are private); check on the Driver Station.
+- Read: `adb shell 'cat "/sdcard/FIRST/biobuzz test.xml"'`. Compare every name `RobotHardware` asks for against it.
+- Keep it in step with the code: whenever code adds, renames or removes a motor, servo or other Control/Expansion Hub device (any name `RobotHardware` asks for), update this config to match and push it to the robot in the same task. Ask which hub and port a new device is plugged into if it isn't known; never guess a port. If the hub isn't connected, say the config still needs the change.
+- Write: pull a backup (`adb pull "/sdcard/FIRST/biobuzz test.xml" <backup>`), edit a local copy, `adb push` it back, then read it again to check. Tags used: `goBILDA5202SeriesMotor`, `Servo`, `ContinuousRotationServo`, `goBILDAPinpoint`. Ports: motors 0–3, servos 0–5 on each hub.
+- The app only reads the file when the config loads: after a push, restart the robot from the Driver Station (or re-activate the config in Configure Robot) before testing.
+
 ## TeamCode layout
 
 All Java is under `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`. Saved Path Planner routes (JSON) live in `TeamCode/src/main/assets/pathJsons/`: this season's in `biobuzz/`, last season's in `decode/`. Red routes are the blue ones rotated 180° (`forAlliance`).
