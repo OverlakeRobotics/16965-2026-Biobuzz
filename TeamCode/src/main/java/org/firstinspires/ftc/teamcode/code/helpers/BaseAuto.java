@@ -39,8 +39,9 @@ import java.util.List;
 // ShotTable for where each turret is, so the robot doesn't have to face anywhere to shoot.
 //
 // Tags:
-//   velocity, pause            built into PathPlanRunner / PedroPathBuilder
+//   velocity, pause, timeout   built into PathPlanRunner / PedroPathBuilder
 //   intake                     > 0 runs intake + transfer in, < 0 reverses, 0 stops
+//   flower                     > 0 up (open), 0 down (closed) to pick up from a FLOWER ("FLOWER:", not on the robot yet)
 //   shoot                      stop at the node and shoot for <value> seconds (turning only if the CELL is
 //                              behind the robot, out of the turrets' reach)
 //   startShoot / endShoot      shoot while moving between the two tags
@@ -213,6 +214,12 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         switch (tag.name) {
             case "intake":
                 return Commands.instant(() -> setIntake(tag.value));
+
+            // FLOWER: case "flower":
+            // FLOWER:     return Commands.instant(() -> {
+            // FLOWER:         if (tag.value > 0) robot.flower.open();
+            // FLOWER:         else robot.flower.close();
+            // FLOWER:     });
 
             case "shoot":
                 if (tag.value <= 0) return null;
