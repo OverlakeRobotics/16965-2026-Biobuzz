@@ -306,6 +306,18 @@ public class BasicHolonomicDrivetrain {
         setDriveState(DriveState.STOPPED);
     }
 
+    // Behavior: Leaves the motors at zero power in plain power mode, so that something else (e.g. a
+    //           Pedro follower) can drive them with setPower. The zero is written first because the
+    //           SDK re-sends the last power when the mode changes. The next drive call from this
+    //           class takes the motors back.
+    public void releaseMotors() {
+        backLeft.setPower(0);
+        backRight.setPower(0);
+        frontLeft.setPower(0);
+        frontRight.setPower(0);
+        setMotorMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+    }
+
     // Behavior: Sets the drive state of the robot.
     // Parameters:
     //      - DriveState driveState: The drive state to set the robot to.

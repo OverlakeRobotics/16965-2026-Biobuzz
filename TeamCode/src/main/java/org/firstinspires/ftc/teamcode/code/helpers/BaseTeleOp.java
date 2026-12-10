@@ -3,7 +3,12 @@ package org.firstinspires.ftc.teamcode.code.helpers;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.pedropathing.api.Paths;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -11,7 +16,13 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.code.FieldMap;
 import org.firstinspires.ftc.teamcode.code.RobotHardware;
 import org.firstinspires.ftc.teamcode.code.ShotTable;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.system.FollowerOdometryModule;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
+import org.firstinspires.ftc.teamcode.system.PedroPathBuilder;
+
+import java.util.ArrayList;
+import java.util.List;
 
 // All competition TeleOp logic. The OpModes in opmodes/TeleOps only pick the alliance and whether
 // driving is field-centric or robot-centric.
@@ -34,8 +45,6 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 @Config
 public abstract class BaseTeleOp extends OpMode {
     public static double driveVelocity = 2800;
-    public static double routeVelocity = 2800;
-    public static double routeTolerance = 4;     // inches; how close to a waypoint before moving to the next
     public static double positionP = 3;
     public static double stickDeadband = 0.05;
     public static double velocityStep = 50;      // ticks/s per D-pad press
@@ -49,7 +58,8 @@ public abstract class BaseTeleOp extends OpMode {
     public static double defaultStartHeading = 90;
 
     protected RobotHardware robot;
-    protected OdometryHolonomicDrivetrain driveTrain;
+    protected OdometryHolonomicDrivetrain driveTrain;   // the sticks
+    protected Follower follower;                        // the buttons (Pedro), and the Pinpoint
     protected AutoAimer autoAimer;
 
     protected boolean routing = false;       // driving to / holding a preset or the start pose, or turning to / holding the aim heading
@@ -58,6 +68,7 @@ public abstract class BaseTeleOp extends OpMode {
     // D-pad changes to the ShotTable velocities (ticks/s), kept for the rest of this TeleOp run
     protected double pollenOffset = 0;
     protected double nectarOffset = 0;
+    private final ElapsedTime loopTimer = new ElapsedTime();
 
     protected abstract boolean isRedAlliance();
 
@@ -67,8 +78,14 @@ public abstract class BaseTeleOp extends OpMode {
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         robot = new RobotHardware(hardwareMap);
-        driveTrain = robot.createDrivetrain();
+        // The follower owns the Pinpoint and the drivetrain reads the follower's pose, so the sticks and
+        // Pedro always agree on where the robot is
+        follower = Constants.create(hardwareMap);
+        driveTrain = robot.createDrivetrain(new FollowerOdometryModule(follower));
         driveTrain.setPositionP(positionP);
+        // Building the drivetrain changed the motors' brake setting behind the follower's back; this makes
+        // the follower send its own again
+        follower.drivetrain.stop();
         autoAimer = new AutoAimer(robot, driveTrain::getPosition, isRedAlliance());
     }
 
@@ -81,13 +98,22 @@ public abstract class BaseTeleOp extends OpMode {
 
     @Override
     public void loop() {
+        double loopSeconds = loopTimer.seconds();
+        loopTimer.reset();
+        // While Pedro drives, the follower reads the Pinpoint and runs the motors. Otherwise only the
+        // Pinpoint is read: an idle follower would zero the motors under the sticks every loop.
+        if (routing) {
+            follower.update(loopSeconds);
+        } else {
+            follower.localizer.update();
+        }
         driveTrain.updatePosition();
         handleAiming();
         handleDrive();
         handleIntake();
         handleSpeedAdjust();
         handleShooting();
-        driveTrain.drive();
+        if (!routing) driveTrain.drive();
         addTelemetry();
     }
 
@@ -107,24 +133,57 @@ public abstract class BaseTeleOp extends OpMode {
 
         if (routing && sticksMoved()) {
             routing = false;
+            // Zero power through the follower, so what it remembers sending matches the motors the next
+            // time it drives; the drivetrain takes them back in handleDrive
+            follower.stop();
+            follower.drivetrain.stop();
         }
     }
 
+    // Pedro follows the route FieldMap picks: a straight path between each pair of waypoints, turning
+    // evenly along it from one waypoint's heading to the next, and holds the last one.
     private void routeTo(Pose2D target) {
-        driveTrain.setVelocity((int) routeVelocity);
-        driveTrain.setTolerance(routeTolerance);
-        driveTrain.setPositionDrive(FieldMap.routeTo(driveTrain.getPosition(), target));
+        List<Pose> poses = new ArrayList<>();
+        poses.add(follower.pose());
+        for (Pose2D waypoint : FieldMap.routeTo(driveTrain.getPosition(), target)) {
+            Pose last = poses.get(poses.size() - 1);
+            Pose next = new Pose(waypoint.getX(DistanceUnit.INCH), waypoint.getY(DistanceUnit.INCH),
+                    waypoint.getHeading(AngleUnit.RADIANS));
+            if (last.distance(next) < PedroPathBuilder.MIN_SEGMENT_LENGTH_IN) {
+                // Too short to follow as a path: the same spot, so only its heading matters
+                poses.set(poses.size() - 1, last.withHeading(next.heading()));
+            } else {
+                poses.add(next);
+            }
+        }
+
+        if (poses.size() == 1) {
+            follower.hold(poses.get(0));   // already there: just turn
+        } else {
+            Path[] legs = new Path[poses.size() - 1];
+            for (int i = 0; i < legs.length; i++) {
+                Pose from = poses.get(i);
+                Pose to = poses.get(i + 1);
+                legs[i] = Paths.line(from, to).linear(from.heading(), to.heading());
+            }
+            follower.follow(legs.length == 1 ? legs[0] : Paths.path(legs));
+        }
+        startRouting();
+    }
+
+    // Pedro was tuned driving the motors with plain power; the drivetrain's velocity and position modes
+    // would turn that power into a speed target
+    private void startRouting() {
+        if (routing) return;   // the follower already has the motors
+        driveTrain.releaseMotors();
         routing = true;
     }
 
     // Only turns: the robot stays where the driver put it, even next to a wall or the HIVE, so this
     // doesn't route (routing would first move it away from anything close)
     private void alignToShot() {
-        Pose2D current = driveTrain.getPosition();
-        driveTrain.setVelocity((int) routeVelocity);
-        driveTrain.setPositionDrive(new Pose2D(DistanceUnit.INCH, current.getX(DistanceUnit.INCH),
-                current.getY(DistanceUnit.INCH), AngleUnit.DEGREES, autoAimer.getAimHeading()));
-        routing = true;
+        follower.hold(follower.pose().withHeading(Math.toRadians(autoAimer.getAimHeading())));
+        startRouting();
     }
 
     private Pose2D getDefaultStartPose() {
@@ -133,7 +192,7 @@ public abstract class BaseTeleOp extends OpMode {
     }
 
     protected void handleDrive() {
-        if (routing) return;   // the drivetrain is following the route
+        if (routing) return;   // Pedro is driving
 
         double forward = -gamepad1.left_stick_y * driveVelocity;
         double strafe = -gamepad1.left_stick_x * driveVelocity;
@@ -206,7 +265,7 @@ public abstract class BaseTeleOp extends OpMode {
         telemetry.addData("Position", "X: %.1f, Y: %.1f, H: %.1f",
                 pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH), pose.getHeading(AngleUnit.DEGREES));
         telemetry.addData("Drive", isFieldCentric() ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
-        telemetry.addData("Aim", !routing ? "MANUAL" : driveTrain.isDriving() ? "ROUTING" : "HOLDING");
+        telemetry.addData("Aim", !routing ? "MANUAL" : follower.following() ? "ROUTING" : "HOLDING");
         telemetry.addData("Target side", autoAimer.getActiveSide().name);
         telemetry.addData("Heading error", autoAimer.getHeadingError());
         telemetry.addData("Ready to shoot", autoAimer.readyToShoot());

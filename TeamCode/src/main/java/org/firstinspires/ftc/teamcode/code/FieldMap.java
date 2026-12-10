@@ -34,8 +34,8 @@ public class FieldMap {
     // Extra "distance" (inches) charged per detour waypoint when picking a route, so that between two
     // similar-length routes the one with fewer turns wins
     public static final double WAYPOINT_PENALTY = 6;
-    // How far outside a keep-out zone the route's detour waypoints sit. At least BaseTeleOp.routeTolerance:
-    // the drivetrain heads for the next waypoint once it's that close to one, cutting the corner by that much.
+    // How far outside a keep-out zone the route's detour waypoints sit, because the Pedro follower rounds
+    // the corner at a waypoint instead of stopping on it. TODO: check on the robot how far it cuts in.
     public static final double WAYPOINT_CLEARANCE = 4;
 
     // HIVE Structure frame, centered on the field. Two triangular legs whose bases sit on the tiles:
@@ -205,8 +205,8 @@ public class FieldMap {
         return zones;
     }
 
-    // Waypoints from 'from' to 'to' where no straight leg comes near an obstacle, for
-    // OdometryHolonomicDrivetrain.setPositionDrive(Pose2D[]), which drives straight between waypoints.
+    // Waypoints from 'from' to 'to' where no straight leg comes near an obstacle. BaseTeleOp joins them
+    // with straight Pedro paths.
     // Detour waypoints keep the starting heading so the robot doesn't swing around next to an obstacle;
     // only the last waypoint uses 'to's heading. If 'to' is inside a keep-out zone (the corner shot spots are
     // closer to a wall than that), the route goes to the nearest point outside it, turns to 'to's heading

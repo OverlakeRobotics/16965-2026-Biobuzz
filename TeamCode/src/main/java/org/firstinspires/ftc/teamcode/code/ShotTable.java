@@ -36,20 +36,20 @@ public class ShotTable {
     // LB, LEFT CELL. TODO: not tuned here. Flipped copy of a spot that scored well across the center line,
     // table (44.1, -30.5, 38.3): the whole robot turned about the CELL until the pollen exit (2.828 in
     // behind center) sits at its mirror image on the corner side of the CELL. Scored in Auto from there.
-    public static final ShotPoint LEFT_PRESET = new ShotPoint(39.3,  59.5,  154.1,  1633, 16.8,  1900, 17.04);
+    public static final ShotPoint LEFT_PRESET = new ShotPoint(39.3,  59.5,  154.1,  1633, 20.6,  1900, 20.0);
     // RB, RIGHT CELL. Scored well from red (59.9, -55.7) facing 44.2, with the settings TeleOp picked
     // there by itself: 0.6 degrees short of straight at the RIGHT CELL, so the same here.
-    public static final ShotPoint RIGHT_PRESET = new ShotPoint(59.9,  55.7,  129.4,  1641, 26.4,  1900, 17.04);
+    public static final ShotPoint RIGHT_PRESET = new ShotPoint(59.9,  55.7,  129.4,  1641, 30.2,  1900, 20.0);
 
     public static final ShotPoint[] POINTS = {
             //            x      y      heading pollen vel/hood   nectar vel/hood
-            new ShotPoint(40.4,  12.9,  90.5,   1562, 16.2,       UNTUNED, UNTUNED),
-            new ShotPoint(43.3,  13.0,  90.2,   1618, 16.2,       UNTUNED, UNTUNED),
-            new ShotPoint(50.1,  13.2,  91.3,   1618, 24.2,       1900, 17.04),   // where the Autos shoot
-            new ShotPoint(56.1,  49.9,  127.5,  1646, 28.2,       UNTUNED, UNTUNED),
-            new ShotPoint(56.1,  0.0,   63.6,   1590, 20.2,       UNTUNED, UNTUNED),
-            new ShotPoint(55.9,  -13.1, 55.5,   1562, 16.2,       UNTUNED, UNTUNED),
-            new ShotPoint(55.8,  -24.0, 42.8,   1674, 20.2,       UNTUNED, UNTUNED),
+            new ShotPoint(40.4,  12.9,  90.5,   1562, 20.0,       UNTUNED, UNTUNED),
+            new ShotPoint(43.3,  13.0,  90.2,   1618, 20.0,       UNTUNED, UNTUNED),
+            new ShotPoint(50.1,  13.2,  91.3,   1618, 28.0,       1900, 20.0),   // where the Autos shoot
+            new ShotPoint(56.1,  49.9,  127.5,  1646, 32.0,       UNTUNED, UNTUNED),
+            new ShotPoint(56.1,  0.0,   63.6,   1590, 24.0,       UNTUNED, UNTUNED),
+            new ShotPoint(55.9,  -13.1, 55.5,   1562, 20.0,       UNTUNED, UNTUNED),
+            new ShotPoint(55.8,  -24.0, 42.8,   1674, 24.0,       UNTUNED, UNTUNED),
             LEFT_PRESET,
             RIGHT_PRESET,
     };

@@ -92,7 +92,6 @@ public class ShotTuner extends OpMode {
         }
 
         adjustShooters();
-        // Sent every loop, so PIDF edits from the dashboard take effect immediately
         robot.setShooterVelocities(pollenVelocity, nectarVelocity);
         robot.pollen.setHoodPosition(pollenHood);
         robot.nectar.setHoodPosition(nectarHood);

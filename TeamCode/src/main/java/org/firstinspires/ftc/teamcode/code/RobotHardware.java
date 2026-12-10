@@ -1,11 +1,9 @@
 package org.firstinspires.ftc.teamcode.code;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.code.parts.Flower;
@@ -13,16 +11,12 @@ import org.firstinspires.ftc.teamcode.code.parts.Intake;
 import org.firstinspires.ftc.teamcode.code.parts.Shooter;
 import org.firstinspires.ftc.teamcode.components.GoBildaPinpointOdometry;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
+import org.firstinspires.ftc.teamcode.system.OdometryModule;
 
 
 // The drivetrain is built separately (createDrivetrain) because in Auto the Pedro Follower owns the
 // drive motors and Pinpoint instead (see pedro/Constants).
-@Config
 public class RobotHardware {
-    // Flywheel velocity PIDF, tunable live in FTC Dashboard. NaN = use the motor's defaults (filled in on init).
-    public static PIDFCoefficients pollenPIDF = new PIDFCoefficients(Double.NaN, Double.NaN, Double.NaN, Double.NaN);
-    public static PIDFCoefficients nectarPIDF = new PIDFCoefficients(Double.NaN, Double.NaN, Double.NaN, Double.NaN);
-
     public final Shooter pollen;
     public final Shooter nectar;
     public final Intake intake;
@@ -36,17 +30,14 @@ public class RobotHardware {
         pollen = new Shooter(
                 hardwareMap.get(DcMotorEx.class, "flywheelP"),
                 hardwareMap.get(Servo.class, "hoodP"),
-                hardwareMap.get(Servo.class, "blockerP"),
-                pollenPIDF,
-                16.2   // hood angle at servo position 0 (CAD)
+                hardwareMap.get(Servo.class, "blockerP")
         );
 
         DcMotorEx flywheelN = hardwareMap.get(DcMotorEx.class, "flywheelN");
         flywheelN.setDirection(DcMotorSimple.Direction.REVERSE);
         Servo hoodN = hardwareMap.get(Servo.class, "hoodN");
         hoodN.setDirection(Servo.Direction.REVERSE);
-        nectar = new Shooter(flywheelN, hoodN, hardwareMap.get(Servo.class, "blockerN"), nectarPIDF,
-                17.04);   // hood angle at servo position 0 (CAD)
+        nectar = new Shooter(flywheelN, hoodN, hardwareMap.get(Servo.class, "blockerN"));
 
         intake = new Intake(
                 hardwareMap.get(DcMotorEx.class, "intake"),
@@ -64,12 +55,18 @@ public class RobotHardware {
     public OdometryHolonomicDrivetrain createDrivetrain() {
         GoBildaPinpointDriver pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.recalibrateIMU();
+        return createDrivetrain(new GoBildaPinpointOdometry(pinpointDriver));
+    }
+
+    // The same drivetrain reading its position from 'odometry' instead (competition TeleOp passes the
+    // Pedro follower's, since the follower owns the Pinpoint there).
+    public OdometryHolonomicDrivetrain createDrivetrain(OdometryModule odometry) {
         return new OdometryHolonomicDrivetrain(
                 hardwareMap.get(DcMotorEx.class, "backLeft"),
                 hardwareMap.get(DcMotorEx.class, "backRight"),
                 hardwareMap.get(DcMotorEx.class, "frontLeft"),
                 hardwareMap.get(DcMotorEx.class, "frontRight"),
-                new GoBildaPinpointOdometry(pinpointDriver)
+                odometry
         );
     }
 
