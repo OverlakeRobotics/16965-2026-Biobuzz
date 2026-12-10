@@ -94,7 +94,7 @@ public class AutoAimer {
     // the turrets are steered here.
     public void aim(double pollenOffset, double nectarOffset) {
         aim(robot.pollenTurret, robot.pollen, ShotTable.POLLEN, pollenOffset);
-        aim(robot.nectarTurret, robot.nectar, ShotTable.NECTAR, nectarOffset);
+        // NECTAR: aim(robot.nectarTurret, robot.nectar, ShotTable.NECTAR, nectarOffset);
     }
 
     private void aim(Turret turret, Shooter shooter, ShotTable.ShotPoint[] table, double velocityOffset) {

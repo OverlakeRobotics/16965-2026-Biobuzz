@@ -22,7 +22,7 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 //   Start + Back   (pressed together once) drive back to the TeleOp start pose around the field elements, then hold
 //                  there, so the OpMode can be stopped and re-inited from the same spot; any stick cancels
 //   D-pad up/down  pollen target speed +/- velocityStep (hold LT: nectar instead), on top of the ShotTable
-//   Hold RT        shoot: blockers open and the intake feeds only while ready (both turrets on the CELL,
+//   Hold RT        shoot: the blocker opens and the intake feeds only while ready (both turrets on the CELL,
 //                  both flywheel speeds and both hood angles right for where each turret is)
 //   B              toggle intake + transfer
 //   Hold A         reverse intake + transfer
@@ -49,6 +49,7 @@ public abstract class BaseTeleOp extends OpMode {
     protected RobotHardware robot;
     protected OdometryHolonomicDrivetrain driveTrain;
     protected AutoAimer autoAimer;
+    // LIMELIGHT: protected BallCounter ballCounter;
 
     protected boolean routing = false;       // driving to / holding the start pose, or holding the shooting spot
     protected boolean intakeOn = false;
@@ -68,10 +69,12 @@ public abstract class BaseTeleOp extends OpMode {
         driveTrain = robot.createDrivetrain();
         driveTrain.setPositionP(positionP);
         autoAimer = new AutoAimer(robot, driveTrain::getPosition, isRedAlliance());
+        // LIMELIGHT: ballCounter = new BallCounter(robot);
         // After Auto the turrets are wherever Auto left them, and the hub kept their encoder counts.
-        // Otherwise they must be pointed straight forward now.
+        // Otherwise they must be pointed straight forward now. The ball counts carry on from Auto the same way.
         if (BaseAuto.lastPose == null) {
             robot.zeroTurrets();
+            // LIMELIGHT: BallCounter.reset();
         }
     }
 
@@ -90,6 +93,7 @@ public abstract class BaseTeleOp extends OpMode {
         handleIntake();
         handleSpeedAdjust();
         handleShooting();
+        // LIMELIGHT: ballCounter.update();
         driveTrain.drive();
         addTelemetry();
     }
@@ -156,9 +160,9 @@ public abstract class BaseTeleOp extends OpMode {
         if (gamepad1.bWasPressed()) {
             intakeOn = !intakeOn;
         }
-        if (gamepad1.xWasPressed()) {
-            robot.flower.toggle();
-        }
+        // FLOWER: if (gamepad1.xWasPressed()) {
+        // FLOWER:     robot.flower.toggle();
+        // FLOWER: }
     }
 
     // D-pad up/down changes pollen's target speed; with LT held it changes nectar's instead
@@ -182,14 +186,14 @@ public abstract class BaseTeleOp extends OpMode {
         shooting = gamepad1.right_trigger > 0.3;
         if (shooting) {
             if (robot.shootersReady()) {
-                robot.openBlockers();
+                robot.blocker.open();
                 robot.intake.in();
             } else {
-                robot.closeBlockers();
+                robot.blocker.close();
                 robot.intake.stop();
             }
         } else {
-            robot.closeBlockers();
+            robot.blocker.close();
             if (gamepad1.a) {
                 robot.intake.reverse();
             } else if (intakeOn) {
@@ -209,13 +213,14 @@ public abstract class BaseTeleOp extends OpMode {
         telemetry.addData("Aim", !routing ? "MANUAL" : driveTrain.isDriving() ? "ROUTING" : "HOLDING");
         telemetry.addData("Target side", autoAimer.getActiveSide().name);
         telemetry.addData("Ready to shoot", robot.shootersReady());
+        // LIMELIGHT: ballCounter.addTelemetry(telemetry);
         robot.pollenTurret.addTelemetry(telemetry, "Pollen");
-        robot.nectarTurret.addTelemetry(telemetry, "Nectar");
+        // NECTAR: robot.nectarTurret.addTelemetry(telemetry, "Nectar");
         robot.pollen.addTelemetry(telemetry, "Pollen");
-        robot.nectar.addTelemetry(telemetry, "Nectar");
+        // NECTAR: robot.nectar.addTelemetry(telemetry, "Nectar");
         telemetry.addData("Speed offset", "Pollen %+.0f, Nectar %+.0f", pollenOffset, nectarOffset);
         telemetry.addData("Intake", gamepad1.a ? "REVERSE" : intakeOn ? "IN" : "OFF");
-        telemetry.addData("Flower", robot.flower.isOpen() ? "OPEN" : "CLOSED");
+        // FLOWER: telemetry.addData("Flower", robot.flower.isOpen() ? "OPEN" : "CLOSED");
         telemetry.update();
     }
 

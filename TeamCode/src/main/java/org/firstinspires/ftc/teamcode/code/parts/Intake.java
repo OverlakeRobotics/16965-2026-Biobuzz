@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.code.parts;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.Range;
 
-// Intake and transfer motors. They always run together: with a blocker open, running both feeds
+// Intake and transfer motors. They always run together: with the blocker open, running both feeds
 // balls into the shooters. Their encoder connectors are used by the turret encoders (see RobotHardware),
 // so they run on plain power and never read their own encoders.
 public class Intake {
@@ -12,6 +12,7 @@ public class Intake {
 
     private final DcMotorEx intakeMotor;
     private final DcMotorEx transferMotor;
+    private double power = 0;
 
     public Intake(DcMotorEx intakeMotor, DcMotorEx transferMotor) {
         this.intakeMotor = intakeMotor;
@@ -24,9 +25,14 @@ public class Intake {
     }
 
     public void setPower(double power) {
-        power = Range.clip(power, -1, 1);
-        intakeMotor.setPower(power);
-        transferMotor.setPower(power);
+        this.power = Range.clip(power, -1, 1);
+        intakeMotor.setPower(this.power);
+        transferMotor.setPower(this.power);
+    }
+
+    // +1 pulling balls in, -1 reversing, 0 stopped
+    public int getDirection() {
+        return (int) Math.signum(power * IN_POWER);
     }
 
     public void in() {

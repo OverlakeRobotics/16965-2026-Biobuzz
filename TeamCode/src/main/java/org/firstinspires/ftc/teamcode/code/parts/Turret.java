@@ -11,7 +11,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import static org.firstinspires.ftc.teamcode.code.helpers.AutoAimer.normalize;
 
-// One shooter's turret: a continuous rotation servo turning the turret through a GT2 belt, and a REV
+// One shooter's turret: two continuous rotation servos turning the turret through a GT2 belt, and a REV
 // Through Bore encoder (quadrature) on a 24T pulley belted to the same turret ring. The robot has two
 // (pollen and nectar), built in RobotHardware.
 //
@@ -33,7 +33,9 @@ public class Turret {
     // How close the turret has to be to its target to shoot (degrees)
     public static double onTargetTolerance = 2;
 
-    private final CRServo servo;
+    // The two servos that turn the turret, always at the same power
+    private final CRServo servoA;
+    private final CRServo servoB;
     // The motor whose encoder connector this turret's encoder is plugged into (that motor doesn't use it)
     private final DcMotorEx encoder;
     private final double ticksPerDegree;
@@ -51,14 +53,15 @@ public class Turret {
     // encoderTurnsPerTurret: turret ring teeth / encoder pulley teeth. encoderDirection: +1 if the encoder
     // counts up when the turret turns counter-clockwise, else -1 (set in RobotHardware: reversing the motor
     // would also reverse the motor it belongs to).
-    public Turret(CRServo servo, DcMotorEx encoder, double encoderTurnsPerTurret, int encoderDirection,
-                  double forwardOffset, double leftOffset) {
-        this.servo = servo;
+    public Turret(CRServo servoA, CRServo servoB, DcMotorEx encoder, double encoderTurnsPerTurret,
+                  int encoderDirection, double forwardOffset, double leftOffset) {
+        this.servoA = servoA;
+        this.servoB = servoB;
         this.encoder = encoder;
         this.ticksPerDegree = encoderDirection * ENCODER_TICKS_PER_REV * encoderTurnsPerTurret / 360;
         this.forwardOffset = forwardOffset;
         this.leftOffset = leftOffset;
-        servo.setPower(0);
+        setServoPower(0);
     }
 
     // Call with the turret pointed straight forward. The hub keeps the count between OpModes, so TeleOp
@@ -73,7 +76,7 @@ public class Turret {
     // Turns toward 'wanted' (any angle; it's wrapped into the turret's reach), one control step. Call
     // every loop: the servo keeps whatever power it was last given.
     public void aimAt(double wanted) {
-        angle = encoder.getCurrentPosition() / ticksPerDegree;
+        readAngle();
         wantedAngle = wanted;
         targetAngle = reachableAngle(wanted, angle);
 
@@ -87,7 +90,24 @@ public class Turret {
         if (Math.abs(error) > onTargetTolerance / 2) {
             power += Math.signum(error) * turretS;
         }
-        servo.setPower(Range.clip(power, -1, 1));
+        setServoPower(power);
+    }
+
+    // Turns at a fixed power instead of aiming (positive = counter-clockwise), for testing by hand. Call
+    // every loop, like aimAt: it also measures the angle.
+    public void turn(double power) {
+        readAngle();
+        setServoPower(power);
+    }
+
+    private void readAngle() {
+        angle = encoder.getCurrentPosition() / ticksPerDegree;
+    }
+
+    private void setServoPower(double power) {
+        double clipped = Range.clip(power, -1, 1);
+        servoA.setPower(clipped);
+        servoB.setPower(clipped);
     }
 
     // 'wanted' as an angle in [minAngle, maxAngle] (the one closest to 'current' if more than one fits),
@@ -103,7 +123,7 @@ public class Turret {
         return Math.abs(normalize(wanted - minAngle)) < Math.abs(normalize(wanted - maxAngle)) ? minAngle : maxAngle;
     }
 
-    // Measured at the last aimAt
+    // Measured at the last aimAt or turn
     public double getAngle() {
         return angle;
     }

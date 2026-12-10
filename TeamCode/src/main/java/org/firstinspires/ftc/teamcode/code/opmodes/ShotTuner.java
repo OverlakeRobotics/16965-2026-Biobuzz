@@ -34,7 +34,7 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 //   Hold X             reverse intake + transfer
 // The turrets always point at the CELL, turned by each one's aim offset. The aim offsets, flywheels and hoods
 // stay at the values set here wherever the robot drives; they start at the ShotTable values for where each
-// turret starts. The blockers are always open, so the intake is what starts and stops shooting. Each
+// turret starts. The blocker is always open, so the intake is what starts and stops shooting. Each
 // shooter's "entry" line is a row for its ShotTable (POLLEN or NECTAR), with the turret's position already
 // converted to the table's quadrant, so a shot tuned on either side of the HIVE can be copied straight in.
 @Config
@@ -76,13 +76,13 @@ public class ShotTuner extends OpMode {
         // Start on the field center, facing the red side of the HIVE (-Y in FieldMap)
         driveTrain.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, -90));
         ShotTable.ShotPoint pollenShot = autoAimer.getShot(robot.pollenTurret, ShotTable.POLLEN);
-        ShotTable.ShotPoint nectarShot = autoAimer.getShot(robot.nectarTurret, ShotTable.NECTAR);
+        // NECTAR: ShotTable.ShotPoint nectarShot = autoAimer.getShot(robot.nectarTurret, ShotTable.NECTAR);
         pollenVelocity = Range.clip(pollenShot.velocity, 0, Shooter.MAX_VELOCITY);
-        nectarVelocity = Range.clip(nectarShot.velocity, 0, Shooter.MAX_VELOCITY);
+        // NECTAR: nectarVelocity = Range.clip(nectarShot.velocity, 0, Shooter.MAX_VELOCITY);
         pollenHood = Range.clip(robot.pollen.hoodPositionFor(pollenShot.hoodAngle), 0, 1);
-        nectarHood = Range.clip(robot.nectar.hoodPositionFor(nectarShot.hoodAngle), 0, 1);
+        // NECTAR: nectarHood = Range.clip(robot.nectar.hoodPositionFor(nectarShot.hoodAngle), 0, 1);
         pollenAimOffset = pollenShot.aimOffset;
-        nectarAimOffset = nectarShot.aimOffset;
+        // NECTAR: nectarAimOffset = nectarShot.aimOffset;
     }
 
     @Override
@@ -109,19 +109,19 @@ public class ShotTuner extends OpMode {
         // Sent every loop, so PIDF edits from the dashboard take effect immediately
         robot.setShooterVelocities(pollenVelocity, nectarVelocity);
         robot.pollen.setHoodPosition(pollenHood);
-        robot.nectar.setHoodPosition(nectarHood);
+        // NECTAR: robot.nectar.setHoodPosition(nectarHood);
         autoAimer.aimTurret(robot.pollenTurret, pollenAimOffset);
-        autoAimer.aimTurret(robot.nectarTurret, nectarAimOffset);
-        robot.openBlockers();
+        // NECTAR: autoAimer.aimTurret(robot.nectarTurret, nectarAimOffset);
+        robot.blocker.open();
 
         driveTrain.drive();
         addTelemetry();
     }
 
     private void adjustShooters() {
-        if (gamepad1.aWasPressed()) {
-            nectarSelected = !nectarSelected;
-        }
+        // NECTAR: if (gamepad1.aWasPressed()) {
+        // NECTAR:     nectarSelected = !nectarSelected;
+        // NECTAR: }
         int velocityChange = velocityStepper.step(gamepad1.dpad_up, gamepad1.dpad_down);
         int hoodChange = hoodStepper.step(gamepad1.dpad_right, gamepad1.dpad_left);
         int aimChange = aimStepper.step(gamepad1.left_bumper, gamepad1.right_bumper);
@@ -145,7 +145,7 @@ public class ShotTuner extends OpMode {
         telemetry.addData("CELL", autoAimer.getActiveSide().name);
         telemetry.addData("D-pad controls", nectarSelected ? "NECTAR" : "POLLEN");
         addShooterLines("Pollen", robot.pollen, robot.pollenTurret, pollenAimOffset);
-        addShooterLines("Nectar", robot.nectar, robot.nectarTurret, nectarAimOffset);
+        // NECTAR: addShooterLines("Nectar", robot.nectar, robot.nectarTurret, nectarAimOffset);
         telemetry.addLine("Sticks drive | A pollen/nectar | D-pad up/down velocity, right/left hood | bumpers aim | B intake, hold X reverse");
         telemetry.update();
     }

@@ -44,7 +44,7 @@ import java.util.List;
 //   shoot                      stop at the node and shoot for <value> seconds (turning only if the CELL is
 //                              behind the robot, out of the turrets' reach)
 //   startShoot / endShoot      shoot while moving between the two tags
-// Shooting uses the same rule as TeleOp: blockers open and the intake feeds only while ready (both turrets
+// Shooting uses the same rule as TeleOp: the blocker opens and the intake feeds only while ready (both turrets
 // on the CELL, both flywheel speeds and both hood angles right for where each turret is).
 @Config
 public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandler {
@@ -63,6 +63,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
     protected FollowerOdometryModule odometry;
     protected RobotHardware robot;
     protected AutoAimer autoAimer;
+    // LIMELIGHT: protected BallCounter ballCounter;
 
     // The route to run. PathPlanner sets this from PathServer before calling start(); asset based
     // autos fill it in start() from jsonFilename.
@@ -95,6 +96,8 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
 
         robot = new RobotHardware(hardwareMap);
         autoAimer = new AutoAimer(robot, odometry::getPosition, false);
+        // LIMELIGHT: ballCounter = new BallCounter(robot);
+        // LIMELIGHT: BallCounter.reset();
         // The turrets must be pointed straight forward at init
         robot.zeroTurrets();
     }
@@ -138,7 +141,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
                 .setExecute(() -> { if (isShooting) shootLoop(0); })
                 .setDone(() -> false);
 
-        robot.closeBlockers();
+        robot.blocker.close();
         Scheduler.schedule(routeCommand, shootOnMoveService);
     }
 
@@ -148,6 +151,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         // Before the commands, so shooting checks targets set for where the robot is now
         autoAimer.aim(0, 0);
         Scheduler.execute();
+        // LIMELIGHT: ballCounter.update();
 
         Pose2D pos = odometry.getPosition();
         telemetry.addData("Pose", "%.1f, %.1f, %.1f", pos.getX(DistanceUnit.INCH),
@@ -157,10 +161,11 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         telemetry.addData("Route done", routeCommand != null && !routeCommand.isScheduled());
         telemetry.addData("Target side", autoAimer.getActiveSide().name);
         telemetry.addData("Ready to shoot", robot.shootersReady());
+        // LIMELIGHT: ballCounter.addTelemetry(telemetry);
         robot.pollenTurret.addTelemetry(telemetry, "Pollen");
-        robot.nectarTurret.addTelemetry(telemetry, "Nectar");
+        // NECTAR: robot.nectarTurret.addTelemetry(telemetry, "Nectar");
         robot.pollen.addTelemetry(telemetry, "Pollen");
-        robot.nectar.addTelemetry(telemetry, "Nectar");
+        // NECTAR: robot.nectar.addTelemetry(telemetry, "Nectar");
         telemetry.update();
     }
 
@@ -173,14 +178,14 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
 
     // ---- shooting helpers -----------------------------------------------------------------
 
-    // One loop of shooting, same rule as TeleOp: open the blockers and feed (after the delay) only while
+    // One loop of shooting, same rule as TeleOp: open the blocker and feed (after the delay) only while
     // ready. The turrets, flywheels and hoods were already aimed this loop.
     private void shootLoop(double delayLeft) {
         boolean ready = robot.shootersReady();
         if (ready) {
-            robot.openBlockers();
+            robot.blocker.open();
         } else {
-            robot.closeBlockers();
+            robot.blocker.close();
         }
         if (ready && delayLeft <= 0) {
             robot.intake.in();
@@ -219,7 +224,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
             case "endShoot":
                 return Commands.instant(() -> {
                     isShooting = false;
-                    robot.closeBlockers();
+                    robot.blocker.close();
                     setIntake(intakePower);
                 });
 
@@ -249,7 +254,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
                 })
                 .setDone(() -> timer.seconds() >= seconds)
                 .setEnd(end -> {
-                    robot.closeBlockers();
+                    robot.blocker.close();
                     setIntake(intakePower);
                 });
     }
