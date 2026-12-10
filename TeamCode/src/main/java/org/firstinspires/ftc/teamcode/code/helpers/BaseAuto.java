@@ -64,6 +64,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
     protected FollowerOdometryModule odometry;
     protected RobotHardware robot;
     protected AutoAimer autoAimer;
+    protected BallCounter ballCounter;
 
     // The route to run. PathPlanner sets this from PathServer before calling start(); asset based
     // autos fill it in start() from jsonFilename.
@@ -96,6 +97,8 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
 
         robot = new RobotHardware(hardwareMap);
         autoAimer = new AutoAimer(robot, odometry::getPosition, false);
+        ballCounter = new BallCounter(robot);
+        BallCounter.reset();
         // The turrets must be facing the robot's left at init
         robot.zeroTurrets();
     }
@@ -149,6 +152,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         // Before the commands, so shooting checks targets set for where the robot is now
         autoAimer.aim(0, 0);
         Scheduler.execute();
+        ballCounter.update();
 
         Pose2D pos = odometry.getPosition();
         telemetry.addData("Pose", "%.1f, %.1f, %.1f", pos.getX(DistanceUnit.INCH),
@@ -158,6 +162,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         telemetry.addData("Route done", routeCommand != null && !routeCommand.isScheduled());
         telemetry.addData("Target side", autoAimer.getActiveSide().name);
         robot.addShooterTelemetry(telemetry);
+        ballCounter.addTelemetry(telemetry);
         telemetry.update();
     }
 

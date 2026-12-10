@@ -79,3 +79,8 @@ lint/generated/
 lint/outputs/
 lint/tmp/
 # lint/reports/
+# Local scratch files (handoffs, camera tuning scripts)
+scratch/
+
+# CAD export, kept out of git (75 MB)
+hardware-reference/

@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 // One flywheel. The robot has two of these (pollen and nectar) that are built in RobotHardware; the motor
 // direction is set there, so this class doesn't care which side it is. There's no hood for now, and the
@@ -42,6 +43,11 @@ public class Shooter {
 
     public double getTargetVelocity() {
         return targetVelocity;
+    }
+
+    // Flywheel motor current in amps. Each call is a hub command, so read it once per loop.
+    public double getCurrent() {
+        return flywheel.getCurrent(CurrentUnit.AMPS);
     }
 
     // True when the flywheel is spinning and within atSpeedTolerance of its target

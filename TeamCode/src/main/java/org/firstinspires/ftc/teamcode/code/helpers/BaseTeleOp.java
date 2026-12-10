@@ -59,6 +59,7 @@ public abstract class BaseTeleOp extends OpMode {
     protected OdometryHolonomicDrivetrain driveTrain;   // the sticks
     protected Follower follower;                        // the buttons (Pedro), and the Pinpoint
     protected AutoAimer autoAimer;
+    protected BallCounter ballCounter;
 
     protected boolean routing = false;       // driving to / holding the start pose, or holding the shooting spot
     protected boolean intakeOn = false;
@@ -85,10 +86,12 @@ public abstract class BaseTeleOp extends OpMode {
         // the follower send its own again
         follower.drivetrain.stop();
         autoAimer = new AutoAimer(robot, driveTrain::getPosition, isRedAlliance());
+        ballCounter = new BallCounter(robot);
         // After Auto the turrets are wherever Auto left them, and the hub kept their encoder counts.
-        // Otherwise they must be facing the robot's left now.
+        // Otherwise they must be facing the robot's left now. The ball counts carry on from Auto the same way.
         if (BaseAuto.lastPose == null) {
             robot.zeroTurrets();
+            BallCounter.reset();
         }
     }
 
@@ -116,6 +119,7 @@ public abstract class BaseTeleOp extends OpMode {
         handleIntake();
         handleSpeedAdjust();
         handleShooting();
+        ballCounter.update();
         if (!routing) driveTrain.drive();
         addTelemetry();
     }
@@ -264,6 +268,7 @@ public abstract class BaseTeleOp extends OpMode {
         telemetry.addData("Aim", !routing ? "MANUAL" : follower.following() ? "ROUTING" : "HOLDING");
         telemetry.addData("Target side", autoAimer.getActiveSide().name);
         robot.addShooterTelemetry(telemetry);
+        ballCounter.addTelemetry(telemetry);
         telemetry.addData("Speed offset", "Pollen %+.0f, Nectar %+.0f", pollenOffset, nectarOffset);
         telemetry.addData("Intake", gamepad1.a ? "REVERSE" : intakeOn ? "IN" : "OFF");
         telemetry.addData("Flower", robot.flower.isOpen() ? "OPEN" : "CLOSED");

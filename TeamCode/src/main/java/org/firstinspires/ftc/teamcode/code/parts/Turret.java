@@ -112,9 +112,21 @@ public class Turret {
         setPower(Range.clip(power, -1, 1));
     }
 
+    // Turns at a fixed power instead of aiming (positive = counter-clockwise), for testing by hand. Nothing
+    // here keeps it clear of the other turret. Call every loop: it also measures the angle.
+    public void turn(double power) {
+        readAngle();
+        setPower(Range.clip(power, -1, 1));
+    }
+
     private void setPower(double power) {
         servo1.setPower(power);
         servo2.setPower(power);
+    }
+
+    // Measured at the last readAngle or turn
+    public double getAngle() {
+        return angle;
     }
 
     // Pointing where it should end up (false while that's out of reach, or while the other turret is in the way)

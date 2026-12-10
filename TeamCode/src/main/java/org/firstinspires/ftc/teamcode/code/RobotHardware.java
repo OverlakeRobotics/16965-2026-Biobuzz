@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.code;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -33,6 +34,8 @@ public class RobotHardware {
     public final Blocker blocker;
     public final Intake intake;
     public final Flower flower;
+    // Camera over the intake. It counts the balls going in and out (see helpers/BallCounter).
+    public final Limelight3A limelight;
 
     private final HardwareMap hardwareMap;
     private final TurretPlanner turretPlanner;
@@ -66,10 +69,10 @@ public class RobotHardware {
                 hardwareMap.get(CRServo.class, "turretN2"), transferMotor, 208.0 / 24, 1, 4.858, 0);
         turretPlanner = new TurretPlanner(readAsset("turretClearance.bin"));
 
-        // flowerR is mounted mirrored, so reversing it lets both servos use the same positions
-        Servo flowerR = hardwareMap.get(Servo.class, "flowerR");
-        flowerR.setDirection(Servo.Direction.REVERSE);
-        flower = new Flower(hardwareMap.get(Servo.class, "flowerL"), flowerR);
+        // TODO: check the direction and the open/closed positions on the robot (it used to be two servos)
+        flower = new Flower(hardwareMap.get(Servo.class, "flower"));
+
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
     }
 
     private byte[] readAsset(String name) {
