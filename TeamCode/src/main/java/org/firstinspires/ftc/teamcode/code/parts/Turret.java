@@ -11,29 +11,35 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import static org.firstinspires.ftc.teamcode.code.helpers.AutoAimer.normalize;
 
-// One shooter's turret: a continuous rotation servo turning the turret through a GT2 belt, and a REV
-// Through Bore encoder (quadrature) on a 24T pulley belted to the same turret ring. The robot has two
-// (pollen and nectar), built in RobotHardware.
+// One shooter's turret: two torque servos in continuous rotation mode turning the turret together through
+// a GT2 belt, and a REV Through Bore encoder (quadrature) on a 24T pulley belted to the same turret ring.
+// The robot has two (pollen and nectar), built in RobotHardware. They can hit each other, so they aren't
+// turned on their own: RobotHardware.aimTurrets steers both through TurretPlanner.
 //
-// Angles are degrees in the robot's frame: 0 = shooting straight forward (toward the intake), counter-
-// clockwise positive (+90 = out the robot's left side). The turret has to be at 0 when zero() is called.
+// Angles are degrees in the robot's frame, measured from the robot's LEFT side: 0 = shooting straight out
+// the left, counter-clockwise positive (+90 = toward the back, -90 = toward the intake). The turret has to
+// be at 0 (facing left) when zero() is called.
 @Config
 public class Turret {
     // REV Through Bore Encoder, quadrature counts per encoder turn
     public static final double ENCODER_TICKS_PER_REV = 8192;
-    // How far the turret may turn from 0 each way before its wires wrap (degrees). The CELL is out of reach
-    // between them, behind the robot. TODO: measure on the robot.
-    public static double minAngle = -170;
-    public static double maxAngle = 170;
-    // Servo power = turretP * error + turretD * (change in error per second) + turretS toward the target.
-    // turretS overcomes the belt's friction, so the turret still moves for small errors. TODO: tune.
+    // How far the turret may turn from 0 (facing left) each way before its wires wrap (degrees): both ends
+    // face the robot's right. Read at init (TurretPlanner builds its grid from them), so a change needs a
+    // restart. TODO: measure on the robot; reduce if the turret can't reach the ends.
+    public static double minAngle = -180;
+    public static double maxAngle = 180;
+    // Servo power = turretP * error - turretD * (how fast the turret is turning, degrees per second)
+    // + turretS toward the target. turretS overcomes the belt's friction, so the turret still moves for
+    // small errors. TODO: tune.
     public static double turretP = 0.03;
     public static double turretD = 0.002;
     public static double turretS = 0.06;
     // How close the turret has to be to its target to shoot (degrees)
     public static double onTargetTolerance = 2;
 
-    private final CRServo servo;
+    // Both servos always get the same power; directions are set in RobotHardware
+    private final CRServo servo1;
+    private final CRServo servo2;
     // The motor whose encoder connector this turret's encoder is plugged into (that motor doesn't use it)
     private final DcMotorEx encoder;
     private final double ticksPerDegree;
@@ -42,87 +48,87 @@ public class Turret {
     public final double forwardOffset;
     public final double leftOffset;
 
-    private double angle = 0;          // where the turret is, read once per update()
-    private double wantedAngle = 0;    // where it should point (can be out of reach)
-    private double targetAngle = 0;    // wantedAngle moved into [minAngle, maxAngle]
-    private double lastError = Double.NaN;
+    private double angle = 0;          // where the turret is, read once per loop by readAngle()
+    private double wantedAngle = 0;    // where it should end up pointing (can be out of reach)
+    private double stepAngle = 0;      // where it's turning to right now
+    private double lastAngle = Double.NaN;
     private final ElapsedTime loopTimer = new ElapsedTime();
 
     // encoderTurnsPerTurret: turret ring teeth / encoder pulley teeth. encoderDirection: +1 if the encoder
     // counts up when the turret turns counter-clockwise, else -1 (set in RobotHardware: reversing the motor
     // would also reverse the motor it belongs to).
-    public Turret(CRServo servo, DcMotorEx encoder, double encoderTurnsPerTurret, int encoderDirection,
-                  double forwardOffset, double leftOffset) {
-        this.servo = servo;
+    public Turret(CRServo servo1, CRServo servo2, DcMotorEx encoder, double encoderTurnsPerTurret,
+                  int encoderDirection, double forwardOffset, double leftOffset) {
+        this.servo1 = servo1;
+        this.servo2 = servo2;
         this.encoder = encoder;
         this.ticksPerDegree = encoderDirection * ENCODER_TICKS_PER_REV * encoderTurnsPerTurret / 360;
         this.forwardOffset = forwardOffset;
         this.leftOffset = leftOffset;
-        servo.setPower(0);
+        setPower(0);
     }
 
-    // Call with the turret pointed straight forward. The hub keeps the count between OpModes, so TeleOp
+    // Call with the turret facing the robot's left. The hub keeps the count between OpModes, so TeleOp
     // after Auto doesn't call this (the turret is wherever Auto left it).
     public void zero() {
         encoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         encoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         angle = 0;
-        lastError = Double.NaN;
+        lastAngle = Double.NaN;
     }
 
-    // Turns toward 'wanted' (any angle; it's wrapped into the turret's reach), one control step. Call
-    // every loop: the servo keeps whatever power it was last given.
-    public void aimAt(double wanted) {
+    // Reads the encoder. Call once per loop, before turnTo.
+    public double readAngle() {
         angle = encoder.getCurrentPosition() / ticksPerDegree;
-        wantedAngle = wanted;
-        targetAngle = reachableAngle(wanted, angle);
-
-        double error = targetAngle - angle;
-        double dt = loopTimer.seconds();
-        loopTimer.reset();
-        double errorRate = Double.isNaN(lastError) || dt <= 0 ? 0 : (error - lastError) / dt;
-        lastError = error;
-
-        double power = turretP * error + turretD * errorRate;
-        if (Math.abs(error) > onTargetTolerance / 2) {
-            power += Math.signum(error) * turretS;
-        }
-        servo.setPower(Range.clip(power, -1, 1));
-    }
-
-    // 'wanted' as an angle in [minAngle, maxAngle] (the one closest to 'current' if more than one fits),
-    // or the nearer limit if it's out of reach
-    private static double reachableAngle(double wanted, double current) {
-        double best = Double.NaN;
-        for (double candidate = normalize(wanted) - 360; candidate <= maxAngle; candidate += 360) {
-            if (candidate >= minAngle && (Double.isNaN(best) || Math.abs(candidate - current) < Math.abs(best - current))) {
-                best = candidate;
-            }
-        }
-        if (!Double.isNaN(best)) return best;
-        return Math.abs(normalize(wanted - minAngle)) < Math.abs(normalize(wanted - maxAngle)) ? minAngle : maxAngle;
-    }
-
-    // Measured at the last aimAt
-    public double getAngle() {
         return angle;
     }
 
-    public double getTargetAngle() {
-        return targetAngle;
+    // Sets where the turret should end up pointing (any angle) and returns it as an angle the turret can
+    // turn to. Out of reach (only when the limits are reduced), that's the limit nearer to where the turret
+    // is now, so it doesn't swing to the other end while the target is in the gap.
+    public double setWanted(double wanted) {
+        wantedAngle = normalize(wanted);
+        if (wantedAngle >= minAngle && wantedAngle <= maxAngle) return wantedAngle;
+        return Math.abs(angle - minAngle) < Math.abs(angle - maxAngle) ? minAngle : maxAngle;
     }
 
-    // Pointing where it was told to (false while the wanted angle is out of reach)
+    // One control step toward 'step'. finalStep: 'step' is where the turret is meant to stop, not an angle
+    // to pass through on the way around the other turret. Call every loop: the servos keep whatever power
+    // they were last given.
+    public void turnTo(double step, boolean finalStep) {
+        stepAngle = step;
+        double error = step - angle;
+        double dt = loopTimer.seconds();
+        loopTimer.reset();
+        double turnRate = Double.isNaN(lastAngle) || dt <= 0 ? 0 : (angle - lastAngle) / dt;
+        lastAngle = angle;
+
+        double power = turretP * error - turretD * turnRate;
+        // Left off only when settling where it stops, so it doesn't buzz there. On the way the steps can be
+        // as short as a degree, and without the push the turret would stall on them.
+        if (!finalStep || Math.abs(error) > onTargetTolerance / 2) {
+            power += Math.signum(error) * turretS;
+        }
+        setPower(Range.clip(power, -1, 1));
+    }
+
+    private void setPower(double power) {
+        servo1.setPower(power);
+        servo2.setPower(power);
+    }
+
+    // Pointing where it should end up (false while that's out of reach, or while the other turret is in the way)
     public boolean isOnTarget() {
         return Math.abs(normalize(wantedAngle - angle)) <= onTargetTolerance;
     }
 
+    // Numbers are added as plain values (not formatted strings) so FTC Dashboard can graph them
     public void addTelemetry(Telemetry telemetry, String name) {
         telemetry.addData(name + " turret", angle);
-        telemetry.addData(name + " turret target", targetAngle);
+        telemetry.addData(name + " turret step", stepAngle);
+        telemetry.addData(name + " turret wanted", wantedAngle);
         if (!isOnTarget()) {
-            telemetry.addLine(name.toUpperCase() + (targetAngle == minAngle || targetAngle == maxAngle
-                    ? " TURRET CAN'T REACH THE CELL" : " TURRET TURNING"));
+            telemetry.addLine(name.toUpperCase() + " TURRET NOT ON THE CELL");
         }
     }
 }

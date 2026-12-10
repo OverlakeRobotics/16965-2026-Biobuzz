@@ -4,52 +4,30 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
-// One flywheel + hood + blocker. The robot has two of these (pollen and nectar) that are built in
-// RobotHardware; motor/servo directions are set there, so this class doesn't care which side it is.
+// One flywheel. The robot has two of these (pollen and nectar) that are built in RobotHardware; the motor
+// direction is set there, so this class doesn't care which side it is. There's no hood for now, and the
+// blocker is shared by both shooters (see Blocker).
 @Config
 public class Shooter {
     public static double MAX_VELOCITY = 2800; // ticks/s
     // How far the flywheel can be from its target and still count as "at speed" (ticks/s)
     public static double atSpeedTolerance = 100;
-    public static double blockerOpenPos = 0.16;
-    public static double blockerClosedPos = 0.0;
-    // Degrees the hood servo turns from position 0 to 1. TODO: confirm for the servo model used.
-    public static double HOOD_SERVO_RANGE_DEGREES = 300;
-    // The servo's 32T gear drives the hood's 24T gear, so the hood turns 32/24 = 4/3 degrees per servo degree
-    public static final double HOOD_GEAR_RATIO = 32.0 / 24.0;
-    // How fast the hood servo turns, to estimate when the hood has reached its angle (a servo can't report
-    // where it is). TODO: measure; this is the goBILDA torque servo spec (0.25 s per 60 degrees).
-    public static double hoodServoDegreesPerSecond = 240;
-    // How close the estimated hood angle has to be to its target to count as there (hood degrees)
-    public static double hoodAngleTolerance = 0.5;
 
     private final DcMotorEx flywheel;
-    private final Servo hood;
-    private final Servo blocker;
     // Owned by RobotHardware so each shooter can be tuned separately from the dashboard
     private final PIDFCoefficients pidf;
     private final PIDFCoefficients appliedPidf = new PIDFCoefficients();
-    // Hood angle (degrees) when the hood servo is at position 0
-    private final double hoodZeroAngle;
 
     private double targetVelocity = 0;
-    private double hoodPosition = 0;
-    private double hoodEstimate = 0;   // where the hood servo probably is now (position, 0 to 1)
-    private final ElapsedTime hoodTimer = new ElapsedTime();
 
-    public Shooter(DcMotorEx flywheel, Servo hood, Servo blocker, PIDFCoefficients pidf, double hoodZeroAngle) {
+    public Shooter(DcMotorEx flywheel, PIDFCoefficients pidf) {
         this.flywheel = flywheel;
         this.flywheel.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
-        this.hood = hood;
-        this.blocker = blocker;
         this.pidf = pidf;
-        this.hoodZeroAngle = hoodZeroAngle;
         // NaN means "not tuned yet": start from the motor's built-in coefficients so the dashboard
         // shows the real values
         if (Double.isNaN(pidf.p)) {
@@ -60,8 +38,6 @@ public class Shooter {
             pidf.f = motorDefault.f;
         }
         applyPidf();
-        setHoodPosition(0);
-        close();
     }
 
     public void setVelocity(double velocity) {
@@ -95,70 +71,13 @@ public class Shooter {
         return targetVelocity > 0 && Math.abs(getVelocity() - targetVelocity) <= atSpeedTolerance;
     }
 
-    // True when the hood has had time to reach the angle it was last told to go to
-    public boolean isHoodAtAngle() {
-        updateHoodEstimate();
-        return Math.abs(hoodAngleAt(hoodEstimate) - getHoodAngle()) <= hoodAngleTolerance;
-    }
-
-    // Moves the estimate toward the target at the servo's speed for the time since the last update.
-    // Called before every target change, so each stretch of time counts toward the target it was moving to.
-    private void updateHoodEstimate() {
-        double maxStep = hoodTimer.seconds() * hoodServoDegreesPerSecond / HOOD_SERVO_RANGE_DEGREES;
-        hoodTimer.reset();
-        hoodEstimate += Range.clip(hoodPosition - hoodEstimate, -maxStep, maxStep);
-    }
-
-    // Raw servo position, 0 to 1
-    public void setHoodPosition(double position) {
-        updateHoodEstimate();
-        hoodPosition = Range.clip(position, 0, 1);
-        hood.setPosition(hoodPosition);
-    }
-
-    public double getHoodPosition() {
-        return hoodPosition;
-    }
-
-    // Hood angle in degrees. Clipped to what the servo can reach (position 0 to 1).
-    public void setHoodAngle(double degrees) {
-        setHoodPosition(hoodPositionFor(degrees));
-    }
-
-    // The angle the hood was last told to go to (a servo can't report where it actually is)
-    public double getHoodAngle() {
-        return hoodAngleAt(hoodPosition);
-    }
-
-    // Servo position <-> hood angle (degrees). The position isn't clipped here.
-    public double hoodPositionFor(double degrees) {
-        return (degrees - hoodZeroAngle) / (HOOD_SERVO_RANGE_DEGREES * HOOD_GEAR_RATIO);
-    }
-
-    public double hoodAngleAt(double position) {
-        return hoodZeroAngle + position * HOOD_SERVO_RANGE_DEGREES * HOOD_GEAR_RATIO;
-    }
-
-    public void open() {
-        blocker.setPosition(blockerOpenPos);
-    }
-
-    public void close() {
-        blocker.setPosition(blockerClosedPos);
-    }
-
     // Numbers are added as plain values (not formatted strings) so FTC Dashboard can graph them.
     // Graph "<name> velocity" against "<name> target" to see spin-up and recovery between shots.
     public void addTelemetry(Telemetry telemetry, String name) {
         telemetry.addData(name + " target", targetVelocity);
         telemetry.addData(name + " velocity", getVelocity());
-        telemetry.addData(name + " hood", hoodPosition);
-        telemetry.addData(name + " hood angle", getHoodAngle());
         if (!isAtSpeed()) {
             telemetry.addLine(name.toUpperCase() + " FLYWHEEL NOT AT SPEED");
-        }
-        if (!isHoodAtAngle()) {
-            telemetry.addLine(name.toUpperCase() + " HOOD MOVING");
         }
     }
 }

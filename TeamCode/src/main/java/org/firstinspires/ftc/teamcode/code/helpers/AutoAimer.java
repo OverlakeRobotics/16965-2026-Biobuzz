@@ -9,21 +9,20 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.code.FieldMap;
 import org.firstinspires.ftc.teamcode.code.RobotHardware;
 import org.firstinspires.ftc.teamcode.code.ShotTable;
-import org.firstinspires.ftc.teamcode.code.parts.Shooter;
 import org.firstinspires.ftc.teamcode.code.parts.Turret;
 
 import java.util.function.Supplier;
 
-// Aiming math, shared by TeleOp and Auto: which CELL to shoot at, where to turn each turret, how fast to
-// spin each flywheel and where to put each hood. Field positions come from FieldMap, shooter settings from
-// ShotTable.
+// Aiming math, shared by TeleOp and Auto: which CELL to shoot at, where to turn each turret and how fast to
+// spin each flywheel. Field positions come from FieldMap, flywheel velocities from ShotTable.
 //
-// Each shooter is on its own turret and aims on its own, from where its turret is on the field; both fire
-// into the same CELL at the same time.
+// Each shooter is on its own turret and aims straight at the CELL from where its turret is on the field;
+// both fire into the same CELL at the same time.
 @Config
 public class AutoAimer {
     // How far inside the turrets' reach getShootingHeading keeps the CELL (degrees). Covers the turrets
-    // sitting a few inches off the robot center, so they see the CELL at a slightly different angle.
+    // sitting a few inches off the robot center, so they see the CELL at a slightly different angle, and
+    // keeps the CELL off the turrets' ends, where a small move of the target means a full turn the other way.
     public static double reachMargin = 10;
 
     private final RobotHardware robot;
@@ -59,6 +58,12 @@ public class AutoAimer {
         return new FieldMap.Point(current.getX(DistanceUnit.INCH), current.getY(DistanceUnit.INCH));
     }
 
+    // Turret angle (0 = out the robot's left, counter-clockwise positive) that points from 'from' straight
+    // at the CELL with the robot at 'heading' (degrees)
+    private double turretAngleToCell(FieldMap.Point from, double heading) {
+        return normalize(bearingToCell(from) - heading - 90);
+    }
+
     // ---- turrets -----------------------------------------------------------------------------
 
     // Where a turret's axis is on the field right now
@@ -77,39 +82,33 @@ public class AutoAimer {
         return ShotTable.toTableQuadrant(turretPosition(turret), isRed);
     }
 
-    // Turns a turret straight at the CELL plus aimOffset (degrees, counter-clockwise). One control step:
-    // call every loop.
-    public void aimTurret(Turret turret, double aimOffset) {
-        double straightAtCell = bearingToCell(turretPosition(turret)) - pose.get().getHeading(AngleUnit.DEGREES);
-        turret.aimAt(normalize(straightAtCell + aimOffset));
+    // Turns both turrets straight at the CELL, each from its own axis. One control step: call every loop.
+    public void aimTurrets() {
+        double heading = pose.get().getHeading(AngleUnit.DEGREES);
+        robot.aimTurrets(turretAngleToCell(turretPosition(robot.pollenTurret), heading),
+                turretAngleToCell(turretPosition(robot.nectarTurret), heading));
     }
 
-    // ShotTable settings for where a turret is now
-    public ShotTable.ShotPoint getShot(Turret turret, ShotTable.ShotPoint[] table) {
-        return ShotTable.at(table, turretPosition(turret), isRed);
+    // ShotTable velocity for where a turret is now
+    public double getVelocity(Turret turret, ShotTable.ShotPoint[] table) {
+        return ShotTable.velocityAt(table, turretPosition(turret), isRed);
     }
 
-    // Turns both turrets at the CELL and sets both flywheels and hoods, each from its ShotTable for where its
-    // turret is. Each flywheel's velocity is raised (or lowered) by an offset in ticks/s. Call every loop:
-    // the turrets are steered here.
+    // Turns both turrets at the CELL and sets both flywheels, each from its ShotTable for where its turret
+    // is. Each flywheel's velocity is raised (or lowered) by an offset in ticks/s. Call every loop: the
+    // turrets are steered here.
     public void aim(double pollenOffset, double nectarOffset) {
-        aim(robot.pollenTurret, robot.pollen, ShotTable.POLLEN, pollenOffset);
-        aim(robot.nectarTurret, robot.nectar, ShotTable.NECTAR, nectarOffset);
-    }
-
-    private void aim(Turret turret, Shooter shooter, ShotTable.ShotPoint[] table, double velocityOffset) {
-        ShotTable.ShotPoint shot = getShot(turret, table);
-        aimTurret(turret, shot.aimOffset);
-        shooter.setVelocity(shot.velocity + velocityOffset);
-        shooter.setHoodAngle(shot.hoodAngle);
+        aimTurrets();
+        robot.setShooterVelocities(getVelocity(robot.pollenTurret, ShotTable.POLLEN) + pollenOffset,
+                getVelocity(robot.nectarTurret, ShotTable.NECTAR) + nectarOffset);
     }
 
     // ---- heading -----------------------------------------------------------------------------
 
     // Robot heading to shoot from here, starting from 'heading': the same heading if the CELL is within the
-    // turrets' reach, otherwise turned just enough to bring it in (it was behind the robot)
+    // turrets' reach, otherwise turned just enough to bring it in (it was off the robot's right side)
     public double getShootingHeading(double heading) {
-        double cellAngle = normalize(bearingToCell(robotPoint()) - heading);
+        double cellAngle = turretAngleToCell(robotPoint(), heading);
         double reachable = Range.clip(cellAngle, Turret.minAngle + reachMargin, Turret.maxAngle - reachMargin);
         return normalize(heading + cellAngle - reachable);
     }
