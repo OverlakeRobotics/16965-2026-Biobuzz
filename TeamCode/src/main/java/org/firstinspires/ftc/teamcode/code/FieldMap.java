@@ -34,8 +34,8 @@ public class FieldMap {
     // Extra "distance" (inches) charged per detour waypoint when picking a route, so that between two
     // similar-length routes the one with fewer turns wins
     public static final double WAYPOINT_PENALTY = 6;
-    // How far outside a keep-out zone the route's detour waypoints sit. At least BaseTeleOp.routeTolerance:
-    // the drivetrain heads for the next waypoint once it's that close to one, cutting the corner by that much.
+    // How far outside a keep-out zone the route's detour waypoints sit, because the Pedro follower rounds
+    // the corner at a waypoint instead of stopping on it. TODO: check on the robot how far it cuts in.
     public static final double WAYPOINT_CLEARANCE = 4;
 
     // HIVE Structure frame, centered on the field. Two triangular legs whose bases sit on the tiles:
@@ -104,7 +104,12 @@ public class FieldMap {
         }
 
         public Point aimPoint() {
-            return new Point(xSign * cellAimX, cellAimY);
+            return onThisSide(new Point(cellAimX, cellAimY));
+        }
+
+        // A point written for the LEFT side (+X), moved to this side
+        public Point onThisSide(Point leftSidePoint) {
+            return new Point(xSign * leftSidePoint.x, leftSidePoint.y);
         }
     }
 
@@ -200,10 +205,12 @@ public class FieldMap {
         return zones;
     }
 
-    // Waypoints from 'from' to 'to' where no straight leg comes near an obstacle, for
-    // OdometryHolonomicDrivetrain.setPositionDrive(Pose2D[]), which drives straight between waypoints.
+    // Waypoints from 'from' to 'to' where no straight leg comes near an obstacle. BaseTeleOp joins them
+    // with straight Pedro paths.
     // Detour waypoints keep the starting heading so the robot doesn't swing around next to an obstacle;
-    // only the last waypoint uses 'to's heading. If 'to' is inside a keep-out zone the robot stays put.
+    // only the last waypoint uses 'to's heading. If 'to' is inside a keep-out zone (the corner shot spots are
+    // closer to a wall than that), the route goes to the nearest point outside it, turns to 'to's heading
+    // there, and then drives straight in.
     public static Pose2D[] routeTo(Pose2D from, Pose2D to) {
         Rect[] zones = keepOutZones();
         double heading = from.getHeading(AngleUnit.DEGREES);
@@ -221,7 +228,12 @@ public class FieldMap {
             }
         }
 
-        List<Point> corners = shortestDetour(zones, current, end);
+        Point approach = end;
+        for (Rect zone : zones) {
+            if (zone.contains(approach)) approach = zone.nearestOutside(approach, WAYPOINT_CLEARANCE);
+        }
+
+        List<Point> corners = shortestDetour(zones, current, approach);
         if (corners == null) {
             path.add(pose(current, heading));
             return path.toArray(new Pose2D[0]);
@@ -229,6 +241,7 @@ public class FieldMap {
         for (Point corner : corners) {
             path.add(pose(corner, heading));
         }
+        if (approach != end) path.add(pose(approach, to.getHeading(AngleUnit.DEGREES)));
         path.add(to);
         return path.toArray(new Pose2D[0]);
     }

@@ -1,9 +1,7 @@
 package org.firstinspires.ftc.teamcode.code.parts;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -14,48 +12,28 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 @Config
 public class Shooter {
     public static double MAX_VELOCITY = 2800; // ticks/s
+    // Flywheel velocity PIDF, the same for both shooters. Sent to the motor once, when the OpMode inits,
+    // so a change here needs a re-init. TODO: last season's values (a different flywheel), tune for this one.
+    public static double velocityP = 500;
+    public static double velocityI = 1.5;
+    public static double velocityD = 5;
+    public static double velocityF = 0;
     // How far the flywheel can be from its target and still count as "at speed" (ticks/s)
     public static double atSpeedTolerance = 100;
 
     private final DcMotorEx flywheel;
-    // Owned by RobotHardware so each shooter can be tuned separately from the dashboard
-    private final PIDFCoefficients pidf;
-    private final PIDFCoefficients appliedPidf = new PIDFCoefficients();
 
     private double targetVelocity = 0;
 
-    public Shooter(DcMotorEx flywheel, PIDFCoefficients pidf) {
+    public Shooter(DcMotorEx flywheel) {
         this.flywheel = flywheel;
         this.flywheel.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
-        this.pidf = pidf;
-        // NaN means "not tuned yet": start from the motor's built-in coefficients so the dashboard
-        // shows the real values
-        if (Double.isNaN(pidf.p)) {
-            PIDFCoefficients motorDefault = flywheel.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER);
-            pidf.p = motorDefault.p;
-            pidf.i = motorDefault.i;
-            pidf.d = motorDefault.d;
-            pidf.f = motorDefault.f;
-        }
-        applyPidf();
+        this.flywheel.setVelocityPIDFCoefficients(velocityP, velocityI, velocityD, velocityF);
     }
 
     public void setVelocity(double velocity) {
-        applyPidf();
         targetVelocity = Range.clip(velocity, 0, MAX_VELOCITY);
         flywheel.setVelocity(targetVelocity);
-    }
-
-    // Sends the PIDF to the motor only when it changed on the dashboard, since each send is a hub command
-    private void applyPidf() {
-        if (pidf.p == appliedPidf.p && pidf.i == appliedPidf.i && pidf.d == appliedPidf.d && pidf.f == appliedPidf.f) {
-            return;
-        }
-        flywheel.setVelocityPIDFCoefficients(pidf.p, pidf.i, pidf.d, pidf.f);
-        appliedPidf.p = pidf.p;
-        appliedPidf.i = pidf.i;
-        appliedPidf.d = pidf.d;
-        appliedPidf.f = pidf.f;
     }
 
     public double getVelocity() {

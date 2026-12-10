@@ -23,14 +23,18 @@ import java.util.List;
 //     sequential(hold(follower, poseAtStop), wait(pauseSeconds), parallel(stopTagCommands...))
 // The pause comes first, so a pause on a shoot node waits before shooting starts.
 //
-// Tag commands come from a TagHandler the OpMode implements. Two tags are built in:
+// Tag commands come from a TagHandler the OpMode implements. Three tags are built in:
 //   velocity -> instant command setting Foresight's maxPathSpeed to value / 100 (a value <= 1 is
 //               taken as a fraction already). maxPathSpeed is a fraction of the robot's max speed.
 //   pause    -> handled by splitting the route into chunks and waiting at the split.
+//   timeout  -> the move that starts at the tagged point is given up after <value> seconds, and the
+//               route carries on from the next stop. For a move that ends against something (a wall,
+//               a FLOWER): blocked short of the end, the follower never reports the path finished.
 // When the last chunk finishes the follower keeps holding the final pose on its own
 // (Follower.holdEnd is true by default), so no explicit hold command is needed at the end.
 public final class PathPlanRunner {
     public static final String TAG_VELOCITY = "velocity";
+    public static final String TAG_TIMEOUT = "timeout";
 
     // What a tag command can look at while it runs.
     public static final class TagContext {
@@ -115,7 +119,7 @@ public final class PathPlanRunner {
                         : null;
                 during.add(drive != null ? drive : PedroCommands.hold(follower, chunk.endPose));
             } else if (chunk.path != null) {
-                during.add(PedroCommands.follow(follower, chunk.path));
+                during.add(follow(follower, chunk));
                 for (PedroPathBuilder.PlacedTag t : chunk.followTags()) {
                     final int k = t.subPathIndex;
                     Command c = commandFor(follower, handler, t.tag, new TagContext(follower, chunk, ci, k, false));
@@ -142,6 +146,35 @@ public final class PathPlanRunner {
         return Groups.sequential(steps.toArray(new Command[0]));
     }
 
+    // Follows a chunk's path. A "timeout" tag ends it early once the follower has spent that long on the
+    // tagged sub-path; whatever is left of the chunk is skipped and the next step holds the stop pose.
+    private static Command follow(Follower follower, PedroPathBuilder.Chunk chunk) {
+        int subPaths = 0;
+        for (PedroPathBuilder.PlacedTag t : chunk.tags) subPaths = Math.max(subPaths, t.subPathIndex + 1);
+        final double[] limitSeconds = new double[subPaths];   // by sub-path index, 0 = no limit
+        boolean any = false;
+        for (PedroPathBuilder.PlacedTag t : chunk.tags) {
+            if (TAG_TIMEOUT.equals(t.tag.name) && t.tag.value > 0) {
+                limitSeconds[t.subPathIndex] = t.tag.value;
+                any = true;
+            }
+        }
+        if (!any) return PedroCommands.follow(follower, chunk.path);
+
+        final int[] timedSubPath = {-1};
+        final long[] enteredNanos = {0};
+        return PedroCommands.follow(follower, chunk.path).setDone(() -> {
+            if (follower.atParametricEnd()) return true;
+            int k = follower.pathIndex();
+            if (k != timedSubPath[0]) {
+                timedSubPath[0] = k;
+                enteredNanos[0] = System.nanoTime();
+            }
+            double limit = k >= 0 && k < limitSeconds.length ? limitSeconds[k] : 0;
+            return limit > 0 && (System.nanoTime() - enteredNanos[0]) / 1e9 >= limit;
+        });
+    }
+
     // Built-in tags first, then the handler.
     private static Command commandFor(Follower follower, TagHandler handler, PathServer.Tag tag, TagContext ctx) {
         if (TAG_VELOCITY.equals(tag.name)) {
@@ -149,6 +182,7 @@ public final class PathPlanRunner {
             if (c != null) return c;
         }
         if (PedroPathBuilder.TAG_PAUSE.equals(tag.name)) return null;   // handled by the split
+        if (TAG_TIMEOUT.equals(tag.name)) return null;                  // handled by follow()
         return handler != null ? handler.commandFor(tag, ctx) : null;
     }
 
