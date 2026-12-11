@@ -79,8 +79,11 @@ lint/generated/
 lint/outputs/
 lint/tmp/
 # lint/reports/
-# Local scratch files (handoffs, camera tuning scripts)
+# Local scratch files (handoffs, recorded camera frames)
 scratch/
+
+# Python caches (TeamCode/limelight tools)
+__pycache__/
 
 # CAD export, kept out of git (75 MB)
 hardware-reference/
