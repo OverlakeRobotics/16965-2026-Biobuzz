@@ -33,6 +33,7 @@ public class BallCounter {
     // Where the camera script puts things in llpython
     private static final int FRAME = 0;
     private static final int POLLEN_IN = 1, POLLEN_OUT = 2, RED_IN = 3, RED_OUT = 4, BLUE_IN = 5, BLUE_OUT = 6;
+    private static final int POLLEN_SEEN = 7, RED_SEEN = 8, BLUE_SEEN = 9;
 
     // Static so TeleOp carries on from the counts Auto ended with (like BaseAuto.lastPose)
     private static int pollen = 0;
@@ -138,9 +139,14 @@ public class BallCounter {
     // Numbers are added as plain values (not formatted strings) so FTC Dashboard can graph them
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Balls", "Pollen %d, Nectar %d", pollen, nectar);
+        boolean cameraLive = limelight.isConnected() && lastTotals != null;
         // The frame number keeps going up while the camera script is running
-        telemetry.addData("Ball camera", limelight.isConnected() && lastTotals != null
-                ? "frame " + (long) lastTotals[FRAME] : "NOT CONNECTED");
+        telemetry.addData("Ball camera", cameraLive ? "frame " + (long) lastTotals[FRAME] : "NOT CONNECTED");
+        if (cameraLive) {
+            // The balls under the intake right now, to check the camera finds a ball before it's counted
+            telemetry.addData("Camera sees", "Pollen %d, Red %d, Blue %d",
+                    (int) lastTotals[POLLEN_SEEN], (int) lastTotals[RED_SEEN], (int) lastTotals[BLUE_SEEN]);
+        }
         telemetry.addData("Pollen current", pollenCurrent);
         telemetry.addData("Nectar current", nectarCurrent);
     }
