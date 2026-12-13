@@ -21,6 +21,10 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 // each other: turn one at a time and watch them. Driving is commented out ("DRIVE:") until the Pinpoint and
 // drive motors are in the robot config.
 //
+// Telemetry shows how many balls the robot holds (BallCounter: in and out through the intake from the
+// Limelight, out through a shooter from the flywheel current), starting from 0 at init, and what the
+// camera sees under the intake right now.
+//
 // Controls (gamepad 1):
 //   Sticks             drive (robot-centric)
 //   D-pad left/right   hold to turn the pollen turret left (CCW) / right at turretPower
