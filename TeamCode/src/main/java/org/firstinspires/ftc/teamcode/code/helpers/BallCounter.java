@@ -1,5 +1,8 @@
 package org.firstinspires.ftc.teamcode.code.helpers;
 
+// LIMELIGHT: the whole class is commented out while the limelight isn't used (see RobotHardware).
+/* LIMELIGHT:
+
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -172,3 +175,4 @@ public class BallCounter {
         }
     }
 }
+*/

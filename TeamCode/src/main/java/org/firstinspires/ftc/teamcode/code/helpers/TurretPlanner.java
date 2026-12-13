@@ -4,6 +4,9 @@ import org.firstinspires.ftc.teamcode.code.parts.Turret;
 
 import java.util.Arrays;
 
+// NOT USED FOR NOW: both turrets always face the same direction (RobotHardware.aimTurrets), which keeps
+// them clear of each other without this. Kept for when they aim separately again.
+//
 // Picks where each turret turns next so the two never hit each other. They sit close enough that at some
 // pairs of angles they collide, so neither can just turn straight to its own target.
 //
@@ -12,15 +15,19 @@ import java.util.Arrays;
 // turret rotation planner: December 2 CAD with the hoods on, 5 mm of margin, 1 degree of tracking error
 // allowed for. TODO: regenerate it when the CAD changes.
 //
-// Angles are Turret's: degrees from the robot's left, counter-clockwise positive, -180 to 180.
+// Angles are Turret's: degrees from the robot's left, counter-clockwise positive. Each turret's run a full
+// turn around its own center (see Turret), so the grid here has one row or column per degree of each
+// turret's travel, starting half a turn below its center.
 //
 // When both turrets can't point at their targets together, pollen gets its target and nectar stops as close
 // to its own as is clear (nectarYielding).
 public class TurretPlanner {
-    private static final int SIZE = 361;   // -180 to 180 degrees, one cell per degree
+    private static final int SIZE = 361;   // half a turn each way from a turret's center, one cell per degree
     private static final int CELLS = SIZE * SIZE;
 
-    // A cell is the pair (pollen, nectar), at index (pollen + 180) * SIZE + (nectar + 180)
+    // The angle of each turret's first row / column of cells (its center - 180)
+    private final int pollenStart, nectarStart;
+    // A cell is the pair (pollen, nectar), at index (pollen - pollenStart) * SIZE + (nectar - nectarStart)
     private final boolean[] clear = new boolean[CELLS];
     // blockedBefore[p * (SIZE + 1) + n]: how many cells with pollen index < p and nectar index < n aren't
     // clear. Makes "is this whole box of cells clear" four lookups.
@@ -37,13 +44,19 @@ public class TurretPlanner {
     // Nectar can't point at its target without hitting pollen, so it's stopping short of it
     public boolean nectarYielding;
 
-    // grid: the bytes of turretClearance.bin, one bit per cell. The file is in the CAD planner's frame
-    // (clockwise positive), so both angles are negated, which is the same cells in reverse order. Cells
-    // past Turret.minAngle / maxAngle count as blocked.
-    public TurretPlanner(byte[] grid) {
+    // grid: the bytes of turretClearance.bin, one bit per pair of directions, each from -180 to 180 in the
+    // CAD planner's frame (clockwise positive from the robot's left, so both angles are negated), at bit
+    // (pollen + 180) * SIZE + (nectar + 180). Cells past a turret's minAngle / maxAngle count as blocked.
+    public TurretPlanner(byte[] grid, Turret pollenTurret, Turret nectarTurret) {
+        pollenStart = (int) Math.round(pollenTurret.centerAngle) - 180;
+        nectarStart = (int) Math.round(nectarTurret.centerAngle) - 180;
         for (int i = 0; i < CELLS; i++) {
-            int bit = CELLS - 1 - i;
-            clear[i] = (grid[bit >> 3] & (1 << (bit & 7))) != 0 && inReach(i / SIZE) && inReach(i % SIZE);
+            int pollen = pollenStart + i / SIZE;
+            int nectar = nectarStart + i % SIZE;
+            int bit = (gridAngle(pollen) + 180) * SIZE + gridAngle(nectar) + 180;
+            clear[i] = (grid[bit >> 3] & (1 << (bit & 7))) != 0
+                    && pollen >= pollenTurret.minAngle && pollen <= pollenTurret.maxAngle
+                    && nectar >= nectarTurret.minAngle && nectar <= nectarTurret.maxAngle;
         }
         for (int p = 0; p < SIZE; p++) {
             for (int n = 0; n < SIZE; n++) {
@@ -54,18 +67,19 @@ public class TurretPlanner {
         }
     }
 
-    private static boolean inReach(int index) {
-        return index - 180 >= Turret.minAngle && index - 180 <= Turret.maxAngle;
+    // A turret angle (whole degrees) as the CAD planner's angle for the same direction, -180 to 180
+    private static int gridAngle(int angle) {
+        return (int) Math.round(-AutoAimer.normalize(angle));
     }
 
     // Works out pollenStep / nectarStep from where the turrets are and where each should end up (angles
     // each turret can reach). Call every loop.
     public void plan(double pollenAngle, double nectarAngle, double pollenGoal, double nectarGoal) {
-        int pollenAt = index(pollenAngle);
-        int nectarAt = index(nectarAngle);
-        int goalPollen = index(pollenGoal);
-        int goalNectar = clearNectarNear(goalPollen, index(nectarGoal));
-        nectarYielding = goalNectar != index(nectarGoal);
+        int pollenAt = index(pollenAngle, pollenStart);
+        int nectarAt = index(nectarAngle, nectarStart);
+        int goalPollen = index(pollenGoal, pollenStart);
+        int goalNectar = clearNectarNear(goalPollen, index(nectarGoal, nectarStart));
+        nectarYielding = goalNectar != index(nectarGoal, nectarStart);
 
         if (goalNectar < 0) {
             // Pollen can't point there wherever nectar is: stay put
@@ -94,18 +108,18 @@ public class TurretPlanner {
                 reach = next;
             }
         }
-        setStep(reach, pollenGoal, nectarYielding ? goalNectar - 180 : nectarGoal, reach == goal);
+        setStep(reach, pollenGoal, nectarYielding ? nectarStart + goalNectar : nectarGoal, reach == goal);
     }
 
     // The steps are the cell's whole-degree angles, except on the final step, which uses the exact goals
     private void setStep(int cell, double pollenGoal, double nectarGoal, boolean isFinal) {
         finalStep = isFinal;
-        pollenStep = isFinal ? pollenGoal : cell / SIZE - 180;
-        nectarStep = isFinal ? nectarGoal : cell % SIZE - 180;
+        pollenStep = isFinal ? pollenGoal : pollenStart + cell / SIZE;
+        nectarStep = isFinal ? nectarGoal : nectarStart + cell % SIZE;
     }
 
-    private static int index(double angle) {
-        return (int) Math.max(0, Math.min(SIZE - 1, Math.round(angle) + 180));
+    private static int index(double angle, int start) {
+        return (int) Math.max(0, Math.min(SIZE - 1, Math.round(angle) - start));
     }
 
     // The nectar index closest to 'nectar' that's clear with pollen at 'pollen', or -1 if none is

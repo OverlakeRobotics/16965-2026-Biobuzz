@@ -14,7 +14,7 @@ public class ShotTable {
     // was for each shot. The rest fill in the drivers' shooting region (red field X -72 to -38, Y -72 to
     // 44.6, and its mirror images) from a fit of those six: velocity = 1294 + 6.2 ticks/s per inch from the
     // CELL. Those six were tuned with a hood, which the shooters don't have now. Nectar has the same
-    // flywheel, so it starts from the same values.
+    // flywheel, so it started from the same values (now raised, see NECTAR).
     //
     // Copying from the ShotTuner screen: each shooter's "entry" line is a row for its table, in order
     // (already moved into this quadrant from either side of the HIVE).
@@ -36,22 +36,24 @@ public class ShotTable {
             new ShotPoint(40.0,  -5.0,  1491),
     };
 
+    // Each velocity here is the matching POLLEN one + 500 ticks/s: nectar needed a lot more speed on the
+    // robot. Still estimates.
     public static final ShotPoint[] NECTAR = {
             //            x      y      velocity
-            new ShotPoint(57.6,  55.3,  1736),
-            new ShotPoint(44.4,  37.4,  1547),
-            new ShotPoint(50.8,  0.9,   1519),
-            new ShotPoint(55.3,  -4.5,  1575),
-            new ShotPoint(63.6,  -26.2, 1652),
-            new ShotPoint(55.1,  -33.3, 1652),
-            new ShotPoint(50.0,  30.0,  1542),
-            new ShotPoint(40.0,  30.0,  1488),
-            new ShotPoint(40.0,  50.0,  1575),
-            new ShotPoint(52.0,  52.0,  1632),
-            new ShotPoint(52.0,  -40.0, 1698),
-            new ShotPoint(40.0,  -40.0, 1660),
-            new ShotPoint(40.0,  -22.0, 1565),
-            new ShotPoint(40.0,  -5.0,  1491),
+            new ShotPoint(57.6,  55.3,  2236),
+            new ShotPoint(44.4,  37.4,  2047),
+            new ShotPoint(50.8,  0.9,   2019),
+            new ShotPoint(55.3,  -4.5,  2075),
+            new ShotPoint(63.6,  -26.2, 2152),
+            new ShotPoint(55.1,  -33.3, 2152),
+            new ShotPoint(50.0,  30.0,  2042),
+            new ShotPoint(40.0,  30.0,  1988),
+            new ShotPoint(40.0,  50.0,  2075),
+            new ShotPoint(52.0,  52.0,  2132),
+            new ShotPoint(52.0,  -40.0, 2198),
+            new ShotPoint(40.0,  -40.0, 2160),
+            new ShotPoint(40.0,  -22.0, 2065),
+            new ShotPoint(40.0,  -5.0,  1991),
     };
 
     public static final class ShotPoint {

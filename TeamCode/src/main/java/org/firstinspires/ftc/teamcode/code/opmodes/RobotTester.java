@@ -11,12 +11,12 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.code.RobotHardware;
-import org.firstinspires.ftc.teamcode.code.helpers.BallCounter;
+// LIMELIGHT: import org.firstinspires.ftc.teamcode.code.helpers.BallCounter;
 import org.firstinspires.ftc.teamcode.code.parts.Shooter;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 
 // Runs every part of the robot by hand to check it works: nothing automatic (no aiming, no ShotTable, no
-// waiting for the shooters to be ready). Zeroes the turrets at init, so face both to the robot's left first.
+// waiting for the shooters to be ready). Zeroes the turrets at init, so put both in their default position (shooting out the robot's left) first.
 // The turrets are turned at a fixed power here, NOT through TurretPlanner, so nothing stops them hitting
 // each other: turn one at a time and watch them. Driving is commented out ("DRIVE:") until the Pinpoint and
 // drive motors are in the robot config.
@@ -39,7 +39,7 @@ public class RobotTester extends OpMode {
 
     private RobotHardware robot;
     // DRIVE: private OdometryHolonomicDrivetrain driveTrain;
-    private BallCounter ballCounter;
+    // LIMELIGHT: private BallCounter ballCounter;
     private boolean intakeOn = false;
     private double flywheelVelocity = 0;
 
@@ -48,8 +48,8 @@ public class RobotTester extends OpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         robot = new RobotHardware(hardwareMap);
         // DRIVE: driveTrain = robot.createDrivetrain();
-        ballCounter = new BallCounter(robot);
-        BallCounter.reset();
+        // LIMELIGHT: ballCounter = new BallCounter(robot);
+        // LIMELIGHT: BallCounter.reset();
         robot.zeroTurrets();
     }
 
@@ -92,7 +92,7 @@ public class RobotTester extends OpMode {
             }
         }
 
-        ballCounter.update();
+        // LIMELIGHT: ballCounter.update();
         // DRIVE: driveTrain.drive();
         addTelemetry();
     }
@@ -111,7 +111,7 @@ public class RobotTester extends OpMode {
         telemetry.addData("Intake", robot.intake.getDirection() > 0 ? "IN" : robot.intake.getDirection() < 0 ? "REVERSE" : "OFF");
         telemetry.addData("Blocker", robot.blocker.isOpen() ? "OPEN" : "CLOSED");
         telemetry.addData("Flower", robot.flower.isOpen() ? "OPEN" : "CLOSED");
-        ballCounter.addTelemetry(telemetry);
+        // LIMELIGHT: ballCounter.addTelemetry(telemetry);
         telemetry.addLine("Sticks drive | D-pad L/R pollen turret, LB/RB nectar turret | D-pad U/D flywheels | RT feed | B intake, hold A reverse | X flower");
         telemetry.update();
     }

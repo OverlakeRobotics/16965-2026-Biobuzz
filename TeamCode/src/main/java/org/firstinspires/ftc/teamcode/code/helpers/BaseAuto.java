@@ -43,7 +43,7 @@ import java.util.List;
 //   intake                     > 0 runs intake + transfer in, < 0 reverses, 0 stops
 //   flower                     > 0 up (open), 0 down (closed) to pick up from a FLOWER
 //   shoot                      stop at the node and shoot for <value> seconds (turning only if the CELL is
-//                              off the robot's right side, at the ends of the turrets' reach)
+//                              at the ends of a turret's travel)
 //   startShoot / endShoot      shoot while moving between the two tags
 // Shooting uses the same rule as TeleOp: the blocker opens and the intake feeds only while ready
 // (RobotHardware.shootersReady: turrets on the CELL and flywheels at speed for where each turret is).
@@ -64,7 +64,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
     protected FollowerOdometryModule odometry;
     protected RobotHardware robot;
     protected AutoAimer autoAimer;
-    protected BallCounter ballCounter;
+    // LIMELIGHT: protected BallCounter ballCounter;
 
     // The route to run. PathPlanner sets this from PathServer before calling start(); asset based
     // autos fill it in start() from jsonFilename.
@@ -97,9 +97,9 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
 
         robot = new RobotHardware(hardwareMap);
         autoAimer = new AutoAimer(robot, odometry::getPosition, false);
-        ballCounter = new BallCounter(robot);
-        BallCounter.reset();
-        // The turrets must be facing the robot's left at init
+        // LIMELIGHT: ballCounter = new BallCounter(robot);
+        // LIMELIGHT: BallCounter.reset();
+        // The turrets must be in their default position (shooting out the robot's left) at init
         robot.zeroTurrets();
     }
 
@@ -152,7 +152,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         // Before the commands, so shooting checks targets set for where the robot is now
         autoAimer.aim(0, 0);
         Scheduler.execute();
-        ballCounter.update();
+        // LIMELIGHT: ballCounter.update();
 
         Pose2D pos = odometry.getPosition();
         telemetry.addData("Pose", "%.1f, %.1f, %.1f", pos.getX(DistanceUnit.INCH),
@@ -160,9 +160,9 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         telemetry.addData("Following", follower.following());
         telemetry.addData("Sub-path", follower.pathIndex());
         telemetry.addData("Route done", routeCommand != null && !routeCommand.isScheduled());
-        telemetry.addData("Target side", autoAimer.getActiveSide().name);
+        autoAimer.addTelemetry(telemetry);
         robot.addShooterTelemetry(telemetry);
-        ballCounter.addTelemetry(telemetry);
+        // LIMELIGHT: ballCounter.addTelemetry(telemetry);
         telemetry.update();
     }
 

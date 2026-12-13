@@ -13,12 +13,14 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 @Config
 public class Shooter {
     public static double MAX_VELOCITY = 2800; // ticks/s
-    // Flywheel velocity PIDF, the same for both shooters. Sent to the motor once, when the OpMode inits,
-    // so a change here needs a re-init. TODO: last season's values (a different flywheel), tune for this one.
-    public static double velocityP = 500;
-    public static double velocityI = 1.5;
-    public static double velocityD = 5;
-    public static double velocityF = 0;
+    // Flywheel velocity PIDF, the same for both shooters. Commented out for now, so the flywheels run on the
+    // motor's built-in (default) PIDF. These were last season's values, from a different flywheel. To tune:
+    // uncomment these and the line in the constructor. They're sent to the motor once, when the OpMode
+    // inits, so a change needs a re-init.
+    // public static double velocityP = 500;
+    // public static double velocityI = 1.5;
+    // public static double velocityD = 5;
+    // public static double velocityF = 0;
     // How far the flywheel can be from its target and still count as "at speed" (ticks/s)
     public static double atSpeedTolerance = 100;
 
@@ -29,7 +31,7 @@ public class Shooter {
     public Shooter(DcMotorEx flywheel) {
         this.flywheel = flywheel;
         this.flywheel.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
-        this.flywheel.setVelocityPIDFCoefficients(velocityP, velocityI, velocityD, velocityF);
+        // this.flywheel.setVelocityPIDFCoefficients(velocityP, velocityI, velocityD, velocityF);
     }
 
     public void setVelocity(double velocity) {

@@ -22,7 +22,8 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 // Drive anywhere and set the flywheels by hand, to find ShotTable values and to test the shooters, turrets
 // and intake. Drives exactly like the old Manual Test TeleOp: plain robot-centric velocity drive, nothing from
 // BaseTeleOp (which also changes how the robot brakes). Red alliance (shoots into the red HIVE's CELLs).
-// Starts on the field center, facing red (-90 degrees), with both turrets facing the robot's left.
+// Starts on the field center, facing red (-90 degrees), with both turrets in their default position
+// (shooting out the robot's left).
 //
 // Controls (gamepad 1):
 //   Sticks             drive (robot-centric)
@@ -116,15 +117,13 @@ public class ShotTuner extends OpMode {
     // for each shooter its ShotTable entry and measured velocity and turret angle
     private void addTelemetry() {
         Pose2D pose = driveTrain.getPosition();
+        telemetry.addData("Runtime (s)", "%.1f", getRuntime());   // keeps counting while telemetry is live
         telemetry.addData("Position (Pinpoint)", "X %.1f in, Y %.1f in, heading %.1f deg",
                 pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH), pose.getHeading(AngleUnit.DEGREES));
-        telemetry.addData("CELL", autoAimer.getActiveSide().name);
+        autoAimer.addTelemetry(telemetry);
         telemetry.addData("D-pad controls", nectarSelected ? "NECTAR" : "POLLEN");
         addShooterLines("Pollen", robot.pollen, robot.pollenTurret);
         addShooterLines("Nectar", robot.nectar, robot.nectarTurret);
-        if (robot.isNectarYielding()) {
-            telemetry.addLine("NECTAR TURRET YIELDING TO POLLEN");
-        }
         telemetry.addLine("Sticks drive | A pollen/nectar | D-pad up/down velocity | B intake, hold X reverse");
         telemetry.update();
     }
@@ -133,8 +132,9 @@ public class ShotTuner extends OpMode {
     private void addShooterLines(String name, Shooter shooter, Turret turret) {
         FieldMap.Point table = autoAimer.getTablePosition(turret);
         telemetry.addData(name + " entry", "%.1f, %.1f, %.0f", table.x, table.y, shooter.getTargetVelocity());
-        telemetry.addData(name, "current %.0f ticks/s%s", shooter.getVelocity(),
-                turret.isOnTarget() ? "" : ", TURRET NOT ON THE CELL");
+        telemetry.addData(name, "current %.0f ticks/s", shooter.getVelocity());
+        // Where the turret is, where it's turning to and where it should end up (0 = shooting out the left)
+        turret.addTelemetry(telemetry, name);
     }
 
     // Two buttons that step a value up/down: one step when pressed, then repeating while held

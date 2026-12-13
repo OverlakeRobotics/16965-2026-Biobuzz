@@ -28,8 +28,8 @@ import java.util.List;
 //
 // Controls (gamepad 1):
 //   Sticks         drive
-//   Y              hold this spot and heading (turning only if the CELL is off the robot's right side, at
-//                  the ends of the turrets' reach); any stick cancels
+//   Y              hold this spot and heading (turning only if the CELL is at the ends of a turret's
+//                  travel: out the robot's right for pollen, toward the back for nectar); any stick cancels
 //   Guide (center) drive back to the TeleOp start pose around the field elements, then hold there, so the
 //                  OpMode can be stopped and re-inited from the same spot; any stick cancels
 //   D-pad up/down  pollen target speed +/- velocityStep (hold LT: nectar instead), on top of the ShotTable
@@ -59,7 +59,7 @@ public abstract class BaseTeleOp extends OpMode {
     protected OdometryHolonomicDrivetrain driveTrain;   // the sticks
     protected Follower follower;                        // the buttons (Pedro), and the Pinpoint
     protected AutoAimer autoAimer;
-    protected BallCounter ballCounter;
+    // LIMELIGHT: protected BallCounter ballCounter;
 
     protected boolean routing = false;       // driving to / holding the start pose, or holding the shooting spot
     protected boolean intakeOn = false;
@@ -86,12 +86,12 @@ public abstract class BaseTeleOp extends OpMode {
         // the follower send its own again
         follower.drivetrain.stop();
         autoAimer = new AutoAimer(robot, driveTrain::getPosition, isRedAlliance());
-        ballCounter = new BallCounter(robot);
+        // LIMELIGHT: ballCounter = new BallCounter(robot);
         // After Auto the turrets are wherever Auto left them, and the hub kept their encoder counts.
-        // Otherwise they must be facing the robot's left now. The ball counts carry on from Auto the same way.
+        // Otherwise they must be in their default position (shooting out the robot's left) now. The ball counts carry on from Auto the same way.
         if (BaseAuto.lastPose == null) {
             robot.zeroTurrets();
-            BallCounter.reset();
+            // LIMELIGHT: BallCounter.reset();
         }
     }
 
@@ -119,7 +119,7 @@ public abstract class BaseTeleOp extends OpMode {
         handleIntake();
         handleSpeedAdjust();
         handleShooting();
-        ballCounter.update();
+        // LIMELIGHT: ballCounter.update();
         if (!routing) driveTrain.drive();
         addTelemetry();
     }
@@ -266,9 +266,9 @@ public abstract class BaseTeleOp extends OpMode {
                 pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH), pose.getHeading(AngleUnit.DEGREES));
         telemetry.addData("Drive", isFieldCentric() ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
         telemetry.addData("Aim", !routing ? "MANUAL" : follower.following() ? "ROUTING" : "HOLDING");
-        telemetry.addData("Target side", autoAimer.getActiveSide().name);
+        autoAimer.addTelemetry(telemetry);
         robot.addShooterTelemetry(telemetry);
-        ballCounter.addTelemetry(telemetry);
+        // LIMELIGHT: ballCounter.addTelemetry(telemetry);
         telemetry.addData("Speed offset", "Pollen %+.0f, Nectar %+.0f", pollenOffset, nectarOffset);
         telemetry.addData("Intake", gamepad1.a ? "REVERSE" : intakeOn ? "IN" : "OFF");
         telemetry.addData("Flower", robot.flower.isOpen() ? "OPEN" : "CLOSED");

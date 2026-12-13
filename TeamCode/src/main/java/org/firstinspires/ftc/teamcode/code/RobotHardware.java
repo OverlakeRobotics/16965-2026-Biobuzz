@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.code;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
+// LIMELIGHT: import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -9,7 +9,6 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.code.helpers.TurretPlanner;
 import org.firstinspires.ftc.teamcode.code.parts.Blocker;
 import org.firstinspires.ftc.teamcode.code.parts.Flower;
 import org.firstinspires.ftc.teamcode.code.parts.Intake;
@@ -19,9 +18,6 @@ import org.firstinspires.ftc.teamcode.components.GoBildaPinpointOdometry;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 import org.firstinspires.ftc.teamcode.system.OdometryModule;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
 
 
 // The drivetrain is built separately (createDrivetrain) because in Auto the Pedro Follower owns the
@@ -34,16 +30,20 @@ public class RobotHardware {
     public final Blocker blocker;
     public final Intake intake;
     public final Flower flower;
-    // Camera over the intake. It counts the balls going in and out (see helpers/BallCounter).
-    public final Limelight3A limelight;
+    // Camera over the intake. It counts the balls going in and out (see helpers/BallCounter). Not used for
+    // now: search for "LIMELIGHT:" and uncomment those lines (here, BallCounter, BaseTeleOp, BaseAuto,
+    // RobotTester) to bring it back, and add "limelight" to the robot config.
+    // LIMELIGHT: public final Limelight3A limelight;
 
     private final HardwareMap hardwareMap;
-    private final TurretPlanner turretPlanner;
 
     public RobotHardware(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
 
-        pollen = new Shooter(hardwareMap.get(DcMotorEx.class, "flywheelP"));
+        // Checked on the robot: forward spun the pollen flywheel the wrong way
+        DcMotorEx flywheelP = hardwareMap.get(DcMotorEx.class, "flywheelP");
+        flywheelP.setDirection(DcMotorSimple.Direction.REVERSE);
+        pollen = new Shooter(flywheelP);
 
         DcMotorEx flywheelN = hardwareMap.get(DcMotorEx.class, "flywheelN");
         flywheelN.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -60,32 +60,29 @@ public class RobotHardware {
         // (nectar) motors' encoder connectors, which those motors don't use. Ratios are belt teeth from CAD:
         // each encoder has a 24T pulley, the pollen turret ring has 162T and the nectar ring 208T. Axis
         // offsets are from the robot center (CAD): nectar's turret is in front, pollen's behind.
-        // TODO: check each servo's direction and each encoder's sign on the robot (positive power and a
-        // rising angle both = the turret turning counter-clockwise). Reverse a servo here if the two on a
-        // turret fight each other.
-        pollenTurret = new Turret(hardwareMap.get(CRServo.class, "turretP1"),
-                hardwareMap.get(CRServo.class, "turretP2"), intakeMotor, 162.0 / 24, 1, -3.508, 0.125);
+        // Positive servo power and a rising angle both have to mean the turret turning counter-clockwise
+        // (seen from above). Reverse a servo here if the two on a turret fight each other.
+        // The last two numbers are Turret angles (the way the turret SHOOTS: 0 = out the robot's left,
+        // counter-clockwise positive): the middle of the turret's travel, then where it shoots when it's
+        // zeroed. Pollen can turn half a turn each way from shooting left (0), nectar from shooting toward
+        // the intake (-90). Both are zeroed shooting left (0), their default position. (The flywheel is on
+        // the opposite side from where the ball comes out: shooting left, the wheel faces right.)
+        // Checked on the robot: pollen turned the mirror-image way (toward the back when it should go toward
+        // the intake), so its servos and its encoder are both reversed. Nectar turned the right way.
+        CRServo turretP1 = hardwareMap.get(CRServo.class, "turretP1");
+        CRServo turretP2 = hardwareMap.get(CRServo.class, "turretP2");
+        turretP1.setDirection(DcMotorSimple.Direction.REVERSE);
+        turretP2.setDirection(DcMotorSimple.Direction.REVERSE);
+        pollenTurret = new Turret(turretP1, turretP2, intakeMotor, 162.0 / 24, -1, -3.508, 0.125, 0, 0, false);
         nectarTurret = new Turret(hardwareMap.get(CRServo.class, "turretN1"),
-                hardwareMap.get(CRServo.class, "turretN2"), transferMotor, 208.0 / 24, 1, 4.858, 0);
-        turretPlanner = new TurretPlanner(readAsset("turretClearance.bin"));
+                hardwareMap.get(CRServo.class, "turretN2"), transferMotor, 208.0 / 24, 1, 4.858, 0, -90, 0, true);
 
-        // TODO: check the direction and the open/closed positions on the robot (it used to be two servos)
-        flower = new Flower(hardwareMap.get(Servo.class, "flower"));
+        // Reversed: checked on the robot. TODO: check the open/closed positions (it used to be two servos)
+        Servo flowerServo = hardwareMap.get(Servo.class, "flower");
+        flowerServo.setDirection(Servo.Direction.REVERSE);
+        flower = new Flower(flowerServo);
 
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
-    }
-
-    private byte[] readAsset(String name) {
-        try (InputStream in = hardwareMap.appContext.getAssets().open(name)) {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            byte[] chunk = new byte[4096];
-            for (int read = in.read(chunk); read > 0; read = in.read(chunk)) {
-                bytes.write(chunk, 0, read);
-            }
-            return bytes.toByteArray();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        // LIMELIGHT: limelight = hardwareMap.get(Limelight3A.class, "limelight");
     }
 
     // Odometry drivetrain for TeleOp. Pinpoint offsets come from pedro/Constants via
@@ -114,41 +111,31 @@ public class RobotHardware {
         nectar.setVelocity(nectarVelocity);
     }
 
-    // Call with both turrets facing the robot's left (Auto, or TeleOp without Auto first)
+    // Call with both turrets in their default position, shooting out the robot's left (Auto, or TeleOp
+    // without Auto first)
     public void zeroTurrets() {
         pollenTurret.zero();
         nectarTurret.zero();
     }
 
-    // Turns both turrets toward the angles they should point at (Turret angles, any value), by the route
-    // TurretPlanner picks so they don't hit each other. One control step: call every loop.
+    // Turns each turret toward its own angle (Turret angles, any value). Each one turns straight there:
+    // nothing here keeps the two clear of each other (helpers/TurretPlanner, the route around each other,
+    // isn't used for now). One control step: call every loop.
     public void aimTurrets(double pollenWanted, double nectarWanted) {
-        double pollenAngle = pollenTurret.readAngle();
-        double nectarAngle = nectarTurret.readAngle();
-        turretPlanner.plan(pollenAngle, nectarAngle,
-                pollenTurret.setWanted(pollenWanted), nectarTurret.setWanted(nectarWanted));
-        pollenTurret.turnTo(turretPlanner.pollenStep, turretPlanner.finalStep);
-        nectarTurret.turnTo(turretPlanner.nectarStep, turretPlanner.finalStep);
+        pollenTurret.readAngle();
+        nectarTurret.readAngle();
+        pollenTurret.turnTo(pollenTurret.setWanted(pollenWanted), true);
+        nectarTurret.turnTo(nectarTurret.setWanted(nectarWanted), true);
     }
 
-    // Nectar's turret can't point at the CELL without hitting pollen's, so only pollen is aimed
-    public boolean isNectarYielding() {
-        return turretPlanner.nectarYielding;
-    }
-
-    // Pollen's turret on the CELL and its flywheel at speed, and the same for nectar unless it's yielding
-    // to pollen (then pollen shoots without it)
+    // Both turrets on the CELL and both flywheels at their target speed
     public boolean shootersReady() {
-        return pollenTurret.isOnTarget() && pollen.isAtSpeed()
-                && (isNectarYielding() || (nectarTurret.isOnTarget() && nectar.isAtSpeed()));
+        return pollenTurret.isOnTarget() && nectarTurret.isOnTarget() && pollen.isAtSpeed() && nectar.isAtSpeed();
     }
 
     // The same readiness the shooting code acts on, then each turret and flywheel
     public void addShooterTelemetry(Telemetry telemetry) {
         telemetry.addData("Ready to shoot", shootersReady());
-        if (isNectarYielding()) {
-            telemetry.addLine("NECTAR TURRET YIELDING TO POLLEN");
-        }
         pollenTurret.addTelemetry(telemetry, "Pollen");
         nectarTurret.addTelemetry(telemetry, "Nectar");
         pollen.addTelemetry(telemetry, "Pollen");
