@@ -26,6 +26,14 @@ public class AutoAimer {
     // of the aim point.
     private static final double AIM_FORWARD_OFFSET =
             (RobotHardware.POLLEN_FORWARD_OFFSET + RobotHardware.NECTAR_FORWARD_OFFSET) / 2;
+    // How far the aim point moves toward -Y (inches) while the robot is on the -X half of the field. Seen
+    // on the robot (red): shots from the +X half were fine, shots from the -X half landed too far toward
+    // +Y (the blue HIVE). The CAD exits match the offsets above and the aiming math is the same on both
+    // halves, so this isn't the shooter spacing: it's a correction for the robot, not geometry.
+    // TODO: tune on the field, then find the cause (pod offsets, or the shooters not pointing straight left).
+    // 3 is the most that keeps the outer NECTAR inside the CELL: the opening is 20 in wide, the shots land
+    // 4.2 in each side of the aim point and a NECTAR is 3.6 in across, which leaves 4 in.
+    public static double minusXSideAimShift = 3;
 
     private final RobotHardware robot;
     private final Supplier<Pose2D> pose;
@@ -49,9 +57,11 @@ public class AutoAimer {
         return FieldMap.forAlliance(pointOnRobot(0, 0), isRed).x > 0 ? FieldMap.LEFT : FieldMap.RIGHT;
     }
 
-    // Where on the field the shooters are aiming: the active CELL's aim point
+    // Where on the field the shooters are aiming: the active CELL's aim point, moved by minusXSideAimShift
+    // on the -X half (field coordinates, the same half for both alliances)
     public FieldMap.Point getCellPoint() {
-        return FieldMap.forAlliance(getActiveSide().aimPoint(), isRed);
+        FieldMap.Point cell = FieldMap.forAlliance(getActiveSide().aimPoint(), isRed);
+        return cell.x < 0 ? new FieldMap.Point(cell.x, cell.y - minusXSideAimShift) : cell;
     }
 
     // Field heading (degrees) from 'from' to the active CELL's aim point
