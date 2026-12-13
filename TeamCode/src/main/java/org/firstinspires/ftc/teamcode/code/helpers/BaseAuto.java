@@ -35,18 +35,19 @@ import java.util.List;
 // and runs the robot-specific tags as Ivy commands. Subclasses either point jsonFilename at an asset
 // (readJson = true) or, like PathPlanner, hand in the route uploaded to PathServer.
 //
-// Like TeleOp, the turrets always point at the CELL and the flywheels are always set by the ShotTable for
-// where each turret is, so the robot doesn't have to face anywhere to shoot.
+// Like TeleOp, the flywheels are always set by the ShotTable for where each shooter is. The shooters are
+// fixed, so the robot has to face the aim heading (AutoAimer.getAimHeading: its left toward the CELL) to
+// shoot.
 //
 // Tags:
 //   velocity, pause, timeout   built into PathPlanRunner / PedroPathBuilder
 //   intake                     > 0 runs intake + transfer in, < 0 reverses, 0 stops
 //   flower                     > 0 up (open), 0 down (closed) to pick up from a FLOWER
-//   shoot                      stop at the node and shoot for <value> seconds (turning only if the CELL is
-//                              at the ends of a turret's travel)
-//   startShoot / endShoot      shoot while moving between the two tags
+//   shoot                      stop at the node, turn to the aim heading and shoot for <value> seconds
+//   startShoot / endShoot      shoot while moving between the two tags (only while the route has the robot
+//                              facing the aim heading)
 // Shooting uses the same rule as TeleOp: the blocker opens and the intake feeds only while ready
-// (RobotHardware.shootersReady: turrets on the CELL and flywheels at speed for where each turret is).
+// (AutoAimer.readyToShoot: robot turned to the CELL and flywheels at speed).
 @Config
 public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandler {
     // Where the robot was when Auto ended, so TeleOp starts from there instead of a guessed pose
@@ -99,8 +100,6 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         autoAimer = new AutoAimer(robot, odometry::getPosition, false);
         // LIMELIGHT: ballCounter = new BallCounter(robot);
         // LIMELIGHT: BallCounter.reset();
-        // The turrets must be in their default position (shooting out the robot's left) at init
-        robot.zeroTurrets();
     }
 
     @Override
@@ -150,7 +149,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
     public void loop() {
         follower.update();
         // Before the commands, so shooting checks targets set for where the robot is now
-        autoAimer.aim(0, 0);
+        autoAimer.aimShooters(0, 0);
         Scheduler.execute();
         // LIMELIGHT: ballCounter.update();
 
@@ -176,9 +175,9 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
     // ---- shooting helpers -----------------------------------------------------------------
 
     // One loop of shooting, same rule as TeleOp: open the blocker and feed (after the delay) only while
-    // ready. The turrets and flywheels were already aimed this loop.
+    // ready. The flywheels were already set this loop.
     private void shootLoop(double delayLeft) {
-        boolean ready = robot.shootersReady();
+        boolean ready = autoAimer.readyToShoot();
         if (ready) {
             robot.blocker.open();
         } else {
@@ -236,8 +235,8 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
         }
     }
 
-    // Stopped shooting sequence: hold the node (turned only if the turrets can't reach the CELL from its
-    // heading), feed once ready, and close again after <seconds>.
+    // Stopped shooting sequence: hold the node turned to the aim heading, feed once ready, and close again
+    // after <seconds>.
     private Command shoot(double seconds, PathPlanRunner.TagContext ctx) {
         final ElapsedTime timer = new ElapsedTime();
         final Pose[] holdPose = new Pose[1];
@@ -249,7 +248,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
                 .setExecute(() -> {
                     shootLoop(shooterDelay - timer.seconds());
                     double currentDeg = Math.toDegrees(holdPose[0].heading());
-                    double wantedDeg = autoAimer.getShootingHeading(currentDeg);
+                    double wantedDeg = autoAimer.getAimHeading();
                     if (Math.abs(normalize(wantedDeg - currentDeg)) > shootHeadingRetargetDeg) {
                         holdPose[0] = holdPose[0].withHeading(Math.toRadians(wantedDeg));
                         follower.hold(holdPose[0]);

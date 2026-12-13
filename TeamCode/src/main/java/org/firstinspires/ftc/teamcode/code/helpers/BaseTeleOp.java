@@ -28,18 +28,17 @@ import java.util.List;
 //
 // Controls (gamepad 1):
 //   Sticks         drive
-//   Y              hold this spot and heading (turning only if the CELL is at the ends of a turret's
-//                  travel: out the robot's right for pollen, toward the back for nectar); any stick cancels
+//   Y              turn so the robot's left (where both shooters shoot) faces the CELL and hold this spot;
+//                  any stick cancels
 //   Guide (center) drive back to the TeleOp start pose around the field elements, then hold there, so the
 //                  OpMode can be stopped and re-inited from the same spot; any stick cancels
 //   D-pad up/down  pollen target speed +/- velocityStep (hold LT: nectar instead), on top of the ShotTable
 //   Hold RT        shoot: the blocker opens and the intake feeds only while ready
-//                  (RobotHardware.shootersReady: turrets on the CELL and flywheels at speed)
+//                  (AutoAimer.readyToShoot: robot turned to the CELL and flywheels at speed)
 //   B              toggle intake + transfer
 //   Hold A         reverse intake + transfer
 //   X              toggle the flower mechanism open/closed (starts open)
-// The turrets always point at the CELL, and the flywheels are always set by the ShotTable for where each
-// turret is, plus the D-pad offsets.
+// The flywheels are always set by the ShotTable for where each shooter is, plus the D-pad offsets.
 @Config
 public abstract class BaseTeleOp extends OpMode {
     public static double driveVelocity = 2800;
@@ -61,7 +60,7 @@ public abstract class BaseTeleOp extends OpMode {
     protected AutoAimer autoAimer;
     // LIMELIGHT: protected BallCounter ballCounter;
 
-    protected boolean routing = false;       // driving to / holding the start pose, or holding the shooting spot
+    protected boolean routing = false;       // driving to / holding the start pose, or turned and holding to shoot
     protected boolean intakeOn = false;
     protected boolean shooting = false;
     // D-pad changes to the ShotTable velocities (ticks/s), kept for the rest of this TeleOp run
@@ -87,12 +86,8 @@ public abstract class BaseTeleOp extends OpMode {
         follower.drivetrain.stop();
         autoAimer = new AutoAimer(robot, driveTrain::getPosition, isRedAlliance());
         // LIMELIGHT: ballCounter = new BallCounter(robot);
-        // After Auto the turrets are wherever Auto left them, and the hub kept their encoder counts.
-        // Otherwise they must be in their default position (shooting out the robot's left) now. The ball counts carry on from Auto the same way.
-        if (BaseAuto.lastPose == null) {
-            robot.zeroTurrets();
-            // LIMELIGHT: BallCounter.reset();
-        }
+        // LIMELIGHT: The ball counts carry on from Auto
+        // LIMELIGHT: if (BaseAuto.lastPose == null) BallCounter.reset();
     }
 
     @Override
@@ -124,13 +119,13 @@ public abstract class BaseTeleOp extends OpMode {
         addTelemetry();
     }
 
-    // Guide starts a route back to the start pose; Y holds the spot the robot is on. Either way the robot
-    // then keeps holding that spot and heading (pushing back if bumped) until any stick moves.
+    // Guide starts a route back to the start pose; Y turns the robot to shoot from where it is. Either way
+    // the robot then keeps holding that spot and heading (pushing back if bumped) until any stick moves.
     protected void handleAiming() {
         if (gamepad1.guideWasPressed()) {
             routeTo(getDefaultStartPose());
         } else if (gamepad1.yWasPressed()) {
-            holdForShot();
+            alignToShot();
         }
 
         if (routing && sticksMoved()) {
@@ -181,13 +176,10 @@ public abstract class BaseTeleOp extends OpMode {
         routing = true;
     }
 
-    // The turrets do the aiming, so the robot only turns if the CELL is out of their reach. It stays where
-    // the driver put it, even next to a wall or the HIVE, so this doesn't route (routing would first move
-    // it away from anything close).
-    private void holdForShot() {
-        Pose here = follower.pose();
-        follower.hold(here.withHeading(Math.toRadians(
-                autoAimer.getShootingHeading(Math.toDegrees(here.heading())))));
+    // Only turns: the robot stays where the driver put it, even next to a wall or the HIVE, so this
+    // doesn't route (routing would first move it away from anything close)
+    private void alignToShot() {
+        follower.hold(follower.pose().withHeading(Math.toRadians(autoAimer.getAimHeading())));
         startRouting();
     }
 
@@ -233,14 +225,13 @@ public abstract class BaseTeleOp extends OpMode {
         }
     }
 
-    // Turrets always aim, and flywheels are always set by the ShotTable for where each turret is
-    // (plus the D-pad offsets). Holding RT shoots whenever ready; otherwise the intake does what B/A set.
+    // Flywheels are always set by the ShotTable for where each shooter is (plus the D-pad offsets). Holding RT shoots whenever ready; otherwise the intake does what B/A set.
     protected void handleShooting() {
-        autoAimer.aim(pollenOffset, nectarOffset);
+        autoAimer.aimShooters(pollenOffset, nectarOffset);
 
         shooting = gamepad1.right_trigger > 0.3;
         if (shooting) {
-            if (robot.shootersReady()) {
+            if (autoAimer.readyToShoot()) {
                 robot.blocker.open();
                 robot.intake.in();
             } else {

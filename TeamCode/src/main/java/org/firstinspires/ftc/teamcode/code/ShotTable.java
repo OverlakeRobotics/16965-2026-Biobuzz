@@ -1,15 +1,16 @@
 package org.firstinspires.ftc.teamcode.code;
 
-// Flywheel velocities at spots on the field, one table per shooter: where that shooter's turret was and the
-// velocity that scored. Between spots the velocity is interpolated by position, so each shooter is set for
-// wherever its turret is. Position matters, not just distance to the CELL: spots the same distance away
-// needed different settings. The turrets aim straight at the CELL, so there's no aim setting here.
+// Flywheel velocities at spots on the field, one table per shooter: where that shooter's exit was and the
+// velocity that scored. Between spots the velocity is
+// interpolated by position, so each shooter is set for wherever it is. Position matters, not just distance
+// to the CELL: spots the same distance away needed different settings. The robot turns to aim both
+// shooters at the CELL (helpers/AutoAimer), so there's no aim setting here.
 //
 // Only written for ONE quadrant: the blue half, LEFT CELL side (+X, +Y). The field is symmetric, so the
 // same spots work in the other three quadrants: RIGHT side mirrors x, red rotates 180 degrees.
 // toTableQuadrant does the conversion, so nothing here needs duplicating.
 public class ShotTable {
-    // TODO: every value here is an ESTIMATE for the turret shooters; tune each one with ShotTuner.
+    // TODO: every value here is an ESTIMATE for these shooters; tune each one with ShotTuner.
     // The first six spots are the ones tuned on the fixed (non-turret) shooters, moved to where pollen's exit
     // was for each shot. The rest fill in the drivers' shooting region (red field X -72 to -38, Y -72 to
     // 44.6, and its mirror images) from a fit of those six: velocity = 1294 + 6.2 ticks/s per inch from the
@@ -57,7 +58,7 @@ public class ShotTable {
     };
 
     public static final class ShotPoint {
-        public final double x, y;         // the turret's axis, blue LEFT side quadrant (inches)
+        public final double x, y;         // the shooter's exit, blue LEFT side quadrant (inches)
         public final double velocity;     // ticks/s
 
         public ShotPoint(double x, double y, double velocity) {
@@ -71,11 +72,11 @@ public class ShotTable {
         }
     }
 
-    // Flywheel velocity for a turret at a field position, from that shooter's table: the inverse-distance-
+    // Flywheel velocity for a shooter at a field position, from that shooter's table: the inverse-distance-
     // squared average over the table's spots. Standing on a spot gives exactly its value, and in between
     // the closest spots count the most.
-    public static double velocityAt(ShotPoint[] table, FieldMap.Point turretPosition, boolean isRed) {
-        FieldMap.Point p = toTableQuadrant(turretPosition, isRed);
+    public static double velocityAt(ShotPoint[] table, FieldMap.Point shooterPosition, boolean isRed) {
+        FieldMap.Point p = toTableQuadrant(shooterPosition, isRed);
         double weightedSum = 0;
         double totalWeight = 0;
         for (ShotPoint spot : table) {

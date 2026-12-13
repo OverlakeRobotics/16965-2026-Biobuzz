@@ -13,17 +13,14 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.code.FieldMap;
 import org.firstinspires.ftc.teamcode.code.RobotHardware;
-import org.firstinspires.ftc.teamcode.code.ShotTable;
 import org.firstinspires.ftc.teamcode.code.helpers.AutoAimer;
 import org.firstinspires.ftc.teamcode.code.parts.Shooter;
-import org.firstinspires.ftc.teamcode.code.parts.Turret;
 import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 
-// Drive anywhere and set the flywheels by hand, to find ShotTable values and to test the shooters, turrets
-// and intake. Drives exactly like the old Manual Test TeleOp: plain robot-centric velocity drive, nothing from
+// Drive anywhere and set the flywheels by hand, to find ShotTable values and to test the shooters and
+// intake. Drives exactly like the old Manual Test TeleOp: plain robot-centric velocity drive, nothing from
 // BaseTeleOp (which also changes how the robot brakes). Red alliance (shoots into the red HIVE's CELLs).
-// Starts on the field center, facing red (-90 degrees), with both turrets in their default position
-// (shooting out the robot's left).
+// Starts on the field center, facing red (-90 degrees).
 //
 // Controls (gamepad 1):
 //   Sticks             drive (robot-centric)
@@ -31,11 +28,11 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 //   D-pad up/down      flywheel velocity +/- tuneVelocityStep ticks/s, 0 to Shooter.MAX_VELOCITY (hold to repeat)
 //   B                  toggle intake + transfer (starts off)
 //   Hold X             reverse intake + transfer
-// The turrets always point straight at the CELL. The flywheels stay at the velocities set here wherever the
-// robot drives; they start at the ShotTable values for where each turret starts. The blocker is always open,
-// so the intake is what starts and stops shooting. Each shooter's "entry" line is a row for its ShotTable
-// (POLLEN or NECTAR), with the turret's position already converted to the table's quadrant, so a shot tuned
-// on either side of the HIVE can be copied straight in.
+// Both shooters are fixed, shooting out the robot's left: turn the robot until "Heading error" is near 0. The flywheels stay at the velocities set here wherever the
+// robot drives; they start at the ShotTable values for where each shooter starts. The blocker is always
+// open, so the intake is what starts and stops shooting. Each shooter's "entry" line is a row for its
+// ShotTable (POLLEN or NECTAR), with the shooter's position already converted to the table's quadrant, so a
+// shot tuned on either side of the HIVE can be copied straight in.
 @Config
 @TeleOp(name = "Shot Tuner", group = "TeleOp")
 public class ShotTuner extends OpMode {
@@ -61,15 +58,14 @@ public class ShotTuner extends OpMode {
         robot = new RobotHardware(hardwareMap);
         driveTrain = robot.createDrivetrain();
         autoAimer = new AutoAimer(robot, driveTrain::getPosition, true);
-        robot.zeroTurrets();
     }
 
     @Override
     public void start() {
         // Start on the field center, facing the red side of the HIVE (-Y in FieldMap)
         driveTrain.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, -90));
-        pollenVelocity = Range.clip(autoAimer.getVelocity(robot.pollenTurret, ShotTable.POLLEN), 0, Shooter.MAX_VELOCITY);
-        nectarVelocity = Range.clip(autoAimer.getVelocity(robot.nectarTurret, ShotTable.NECTAR), 0, Shooter.MAX_VELOCITY);
+        pollenVelocity = Range.clip(autoAimer.getPollenVelocity(), 0, Shooter.MAX_VELOCITY);
+        nectarVelocity = Range.clip(autoAimer.getNectarVelocity(), 0, Shooter.MAX_VELOCITY);
     }
 
     @Override
@@ -94,7 +90,6 @@ public class ShotTuner extends OpMode {
 
         adjustShooters();
         robot.setShooterVelocities(pollenVelocity, nectarVelocity);
-        autoAimer.aimTurrets();
         robot.blocker.open();
 
         driveTrain.drive();
@@ -113,8 +108,8 @@ public class ShotTuner extends OpMode {
         }
     }
 
-    // Only what's needed while tuning: where the robot is, which CELL, which shooter the D-pad changes, and
-    // for each shooter its ShotTable entry and measured velocity and turret angle
+    // Only what's needed while tuning: where the robot is, which CELL and how far the robot is turned from
+    // it, which shooter the D-pad changes, and for each shooter its ShotTable entry and measured velocity
     private void addTelemetry() {
         Pose2D pose = driveTrain.getPosition();
         telemetry.addData("Runtime (s)", "%.1f", getRuntime());   // keeps counting while telemetry is live
@@ -122,19 +117,17 @@ public class ShotTuner extends OpMode {
                 pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH), pose.getHeading(AngleUnit.DEGREES));
         autoAimer.addTelemetry(telemetry);
         telemetry.addData("D-pad controls", nectarSelected ? "NECTAR" : "POLLEN");
-        addShooterLines("Pollen", robot.pollen, robot.pollenTurret);
-        addShooterLines("Nectar", robot.nectar, robot.nectarTurret);
+        addShooterLines("Pollen", robot.pollen, autoAimer.pollenPosition());
+        addShooterLines("Nectar", robot.nectar, autoAimer.nectarPosition());
         telemetry.addLine("Sticks drive | A pollen/nectar | D-pad up/down velocity | B intake, hold X reverse");
         telemetry.update();
     }
 
     // The entry in ShotPoint order (x, y, velocity), then what the shooter is doing
-    private void addShooterLines(String name, Shooter shooter, Turret turret) {
-        FieldMap.Point table = autoAimer.getTablePosition(turret);
+    private void addShooterLines(String name, Shooter shooter, FieldMap.Point position) {
+        FieldMap.Point table = autoAimer.getTablePosition(position);
         telemetry.addData(name + " entry", "%.1f, %.1f, %.0f", table.x, table.y, shooter.getTargetVelocity());
         telemetry.addData(name, "current %.0f ticks/s", shooter.getVelocity());
-        // Where the turret is, where it's turning to and where it should end up (0 = shooting out the left)
-        turret.addTelemetry(telemetry, name);
     }
 
     // Two buttons that step a value up/down: one step when pressed, then repeating while held
