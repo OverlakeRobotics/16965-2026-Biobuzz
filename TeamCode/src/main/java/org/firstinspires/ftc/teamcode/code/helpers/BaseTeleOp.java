@@ -23,8 +23,8 @@ import org.firstinspires.ftc.teamcode.system.PedroPathBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
-// All competition TeleOp logic. The OpModes in opmodes/TeleOps only pick the alliance and whether
-// driving is field-centric or robot-centric.
+// All competition TeleOp logic. The OpModes in opmodes/TeleOps only pick the alliance and whether pollen
+// is on its turret. Driving is robot-centric.
 //
 // Controls (gamepad 1):
 //   Sticks         drive
@@ -45,9 +45,6 @@ public abstract class BaseTeleOp extends OpMode {
     public static double positionP = 3;
     public static double stickDeadband = 0.05;
     public static double velocityStep = 50;      // ticks/s per D-pad press
-    // Field-centric "forward" for BLUE (degrees): stick up drives toward -Y and stick right toward -X.
-    // Red is this + 180 (stick up toward +Y, stick right toward +X).
-    public static double blueFieldCentricOffset = -90;
     // Used when TeleOp is started without running Auto first, and where the guide button drives back to:
     // field center, facing your own HIVE half (blue faces blue; red is rotated, so it faces red)
     public static double defaultStartX = 0;
@@ -70,12 +67,16 @@ public abstract class BaseTeleOp extends OpMode {
 
     protected abstract boolean isRedAlliance();
 
-    protected abstract boolean isFieldCentric();
+    // Pollen on its turret, which aims itself, instead of fixed. The turret must be shooting out the
+    // robot's front (toward the intake) at init.
+    protected boolean pollenOnTurret() {
+        return false;
+    }
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-        robot = new RobotHardware(hardwareMap);
+        robot = new RobotHardware(hardwareMap, pollenOnTurret());
         // The follower owns the Pinpoint and the drivetrain reads the follower's pose, so the sticks and
         // Pedro always agree on where the robot is
         follower = Constants.create(hardwareMap);
@@ -195,12 +196,7 @@ public abstract class BaseTeleOp extends OpMode {
         double strafe = -gamepad1.left_stick_x * driveVelocity;
         double turn = -gamepad1.right_stick_x * driveVelocity;
 
-        if (isFieldCentric()) {
-            double offset = blueFieldCentricOffset + (isRedAlliance() ? 180 : 0);
-            driveTrain.setVelocityDriveFieldCentric(forward, strafe, turn, offset);
-        } else {
-            driveTrain.setVelocityDrive(forward, strafe, turn);
-        }
+        driveTrain.setVelocityDrive(forward, strafe, turn);
     }
 
     protected void handleIntake() {
@@ -255,7 +251,6 @@ public abstract class BaseTeleOp extends OpMode {
         telemetry.addData("Runtime (s)", "%.1f", getRuntime());   // keeps counting while telemetry is live
         telemetry.addData("Position", "X: %.1f, Y: %.1f, H: %.1f",
                 pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH), pose.getHeading(AngleUnit.DEGREES));
-        telemetry.addData("Drive", isFieldCentric() ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
         telemetry.addData("Aim", !routing ? "MANUAL" : follower.following() ? "ROUTING" : "HOLDING");
         autoAimer.addTelemetry(telemetry);
         robot.addShooterTelemetry(telemetry);

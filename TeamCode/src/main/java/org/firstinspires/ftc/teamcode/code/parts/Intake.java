@@ -4,7 +4,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.Range;
 
 // Intake and transfer motors. They always run together: with the blocker open, running both feeds
-// balls into the shooters. They run on plain power and never read their encoders.
+// balls into the shooters. They run on plain power and never read their encoders
+// (in the turret TeleOps the intake motor's encoder connector carries the pollen turret's encoder).
 public class Intake {
     // Power that pulls balls in. Reverse (spit out) is the negative of this.
     public static final double IN_POWER = -1;

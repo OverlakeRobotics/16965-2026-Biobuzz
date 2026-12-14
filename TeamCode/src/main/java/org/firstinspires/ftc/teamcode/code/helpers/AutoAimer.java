@@ -16,16 +16,19 @@ import java.util.function.Supplier;
 // spin each flywheel. Field positions come from FieldMap, flywheel velocities from ShotTable.
 //
 // Both shooters are fixed, shooting straight out the robot's LEFT, so the robot turns to aim them. Both
-// fire into the same CELL at the same time.
+// fire into the same CELL at the same time. In the turret TeleOps (robot.pollenTurret isn't null) pollen is
+// on a turret that aims itself, and the robot turns to aim nectar alone.
 @Config
 public class AutoAimer {
     // How close the robot's heading has to be to the aim heading to shoot (degrees)
     public static double headingTolerance = 3;
     // The point on the robot that's aimed at the CELL, inches in front of the robot center: halfway
     // between the two exits. They shoot side by side, 8.4 in apart, so each lands 4.2 in to its own side
-    // of the aim point.
-    private static final double AIM_FORWARD_OFFSET =
-            (RobotHardware.POLLEN_FORWARD_OFFSET + RobotHardware.NECTAR_FORWARD_OFFSET) / 2;
+    // of the aim point. With pollen on its turret it's the nectar exit.
+    private double aimForwardOffset() {
+        if (robot.pollenTurret != null) return RobotHardware.NECTAR_FORWARD_OFFSET;
+        return (RobotHardware.POLLEN_FORWARD_OFFSET + RobotHardware.NECTAR_FORWARD_OFFSET) / 2;
+    }
     // How far the aim point moves toward -Y (inches) while the robot is on the -X half of the field. Seen
     // on the robot (red): shots from the +X half were fine, shots from the -X half landed too far toward
     // +Y (the blue HIVE). The CAD exits match the offsets above and the aiming math is the same on both
@@ -98,13 +101,13 @@ public class AutoAimer {
     // ---- heading -----------------------------------------------------------------------------
 
     // Robot heading (degrees) that shoots at the CELL from where the robot is: the line straight out the
-    // robot's left from the aim point (AIM_FORWARD_OFFSET) passes through the CELL. With the aim point at
+    // robot's left from the aim point (aimForwardOffset) passes through the CELL. With the aim point at
     // the robot center this would be the bearing to the CELL - 90. Since it sits in front of the center,
     // the robot turns a little further counter-clockwise.
     public double getAimHeading() {
         FieldMap.Point center = pointOnRobot(0, 0);
         double distance = Math.max(center.distanceTo(getCellPoint()), 1e-6);
-        double ratio = Math.min(1, AIM_FORWARD_OFFSET / distance);
+        double ratio = Math.min(1, aimForwardOffset() / distance);
         return normalize(bearingToCell(center) - Math.toDegrees(Math.acos(ratio)));
     }
 
@@ -128,16 +131,24 @@ public class AutoAimer {
     }
 
     // Sets both flywheels, each from its ShotTable for where its exit is. Each flywheel's velocity is
-    // raised (or lowered) by an offset in ticks/s.
+    // raised (or lowered) by an offset in ticks/s. Call every loop: with pollen on its turret, this also
+    // steers the turret straight at the CELL from its own axis (Turret angles: 0 = shooting out the
+    // robot's left, counter-clockwise positive).
     public void aimShooters(double pollenOffset, double nectarOffset) {
+        if (robot.pollenTurret != null) {
+            double heading = pose.get().getHeading(AngleUnit.DEGREES);
+            robot.pollenTurret.turnTo(bearingToCell(pollenPosition()) - heading - 90);
+        }
         robot.setShooterVelocities(getPollenVelocity() + pollenOffset, getNectarVelocity() + nectarOffset);
     }
 
     // ---- ready -------------------------------------------------------------------------------
 
-    // THE shooting rule: the robot turned to the CELL and both flywheels at speed
+    // THE shooting rule. Both shooters fixed: the robot turned to the CELL and both flywheels at speed.
+    // Pollen on its turret: the turret on the CELL and both flywheels at speed, whichever way the robot
+    // faces, so pollen can score while nectar isn't lined up (the nectar fired then misses).
     public boolean readyToShoot() {
-        return isHeadingOnTarget() && robot.shootersReady();
+        return (robot.pollenTurret != null || isHeadingOnTarget()) && robot.shootersReady();
     }
 
     // The same lines in TeleOp, Auto and ShotTuner: which CELL and where the code has it on the field, how
