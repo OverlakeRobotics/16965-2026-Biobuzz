@@ -38,6 +38,11 @@ public class AutoAimer {
     // 4.2 in each side of the aim point and a NECTAR is 3.6 in across, which leaves 4 in.
     public static double minusXSideAimShift = 3;
 
+    // The driver's aim changes by hand (TeleOp D-pad; empty in Auto), keyed on where the robot center is:
+    // added to the aim heading (the fixed shooters) and to the pollen turret's angle
+    public final AimCorrection headingCorrection = new AimCorrection();
+    public final AimCorrection pollenTurretCorrection = new AimCorrection();
+
     private final RobotHardware robot;
     private final Supplier<Pose2D> pose;
     private boolean isRed;
@@ -57,7 +62,7 @@ public class AutoAimer {
 
     // The CELL to shoot at: the one on the robot's half of the field (the other one can't be scored from here)
     public FieldMap.TargetSide getActiveSide() {
-        return FieldMap.forAlliance(pointOnRobot(0, 0), isRed).x > 0 ? FieldMap.LEFT : FieldMap.RIGHT;
+        return FieldMap.forAlliance(robotCenter(), isRed).x > 0 ? FieldMap.LEFT : FieldMap.RIGHT;
     }
 
     // Where on the field the shooters are aiming: the active CELL's aim point, moved by minusXSideAimShift
@@ -84,6 +89,10 @@ public class AutoAimer {
                 current.getY(DistanceUnit.INCH) + forward * sin + left * cos);
     }
 
+    public FieldMap.Point robotCenter() {
+        return pointOnRobot(0, 0);
+    }
+
     // Where each shooter's ball leaves the robot
     public FieldMap.Point pollenPosition() {
         return pointOnRobot(RobotHardware.POLLEN_FORWARD_OFFSET, 0);
@@ -103,12 +112,13 @@ public class AutoAimer {
     // Robot heading (degrees) that shoots at the CELL from where the robot is: the line straight out the
     // robot's left from the aim point (aimForwardOffset) passes through the CELL. With the aim point at
     // the robot center this would be the bearing to the CELL - 90. Since it sits in front of the center,
-    // the robot turns a little further counter-clockwise.
+    // the robot turns a little further counter-clockwise. Plus the driver's change for this spot.
     public double getAimHeading() {
-        FieldMap.Point center = pointOnRobot(0, 0);
+        FieldMap.Point center = robotCenter();
         double distance = Math.max(center.distanceTo(getCellPoint()), 1e-6);
         double ratio = Math.min(1, aimForwardOffset() / distance);
-        return normalize(bearingToCell(center) - Math.toDegrees(Math.acos(ratio)));
+        return normalize(bearingToCell(center) - Math.toDegrees(Math.acos(ratio))
+                + headingCorrection.at(center));
     }
 
     public double getHeadingError() {
@@ -130,16 +140,16 @@ public class AutoAimer {
         return ShotTable.velocityAt(ShotTable.NECTAR, nectarPosition(), isRed);
     }
 
-    // Sets both flywheels, each from its ShotTable for where its exit is. Each flywheel's velocity is
-    // raised (or lowered) by an offset in ticks/s. Call every loop: with pollen on its turret, this also
-    // steers the turret straight at the CELL from its own axis (Turret angles: 0 = shooting out the
-    // robot's left, counter-clockwise positive).
-    public void aimShooters(double pollenOffset, double nectarOffset) {
+    // Sets both flywheels, each from its ShotTable for where its exit is. Call every loop: with pollen on
+    // its turret, this also steers the turret straight at the CELL from its own axis, plus the driver's
+    // change for this spot (Turret angles: 0 = shooting out the robot's left, counter-clockwise positive).
+    public void aimShooters() {
         if (robot.pollenTurret != null) {
             double heading = pose.get().getHeading(AngleUnit.DEGREES);
-            robot.pollenTurret.turnTo(bearingToCell(pollenPosition()) - heading - 90);
+            robot.pollenTurret.turnTo(bearingToCell(pollenPosition()) - heading - 90
+                    + pollenTurretCorrection.at(robotCenter()));
         }
-        robot.setShooterVelocities(getPollenVelocity() + pollenOffset, getNectarVelocity() + nectarOffset);
+        robot.setShooterVelocities(getPollenVelocity(), getNectarVelocity());
     }
 
     // ---- ready -------------------------------------------------------------------------------

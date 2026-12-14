@@ -149,7 +149,7 @@ public abstract class BaseAuto extends OpMode implements PathPlanRunner.TagHandl
     public void loop() {
         follower.update();
         // Before the commands, so shooting checks targets set for where the robot is now
-        autoAimer.aimShooters(0, 0);
+        autoAimer.aimShooters();
         Scheduler.execute();
         // LIMELIGHT: ballCounter.update();
 
