@@ -32,19 +32,23 @@ import java.util.List;
 //                  any stick cancels
 //   Guide (center) drive back to the TeleOp start pose around the field elements, then hold there, so the
 //                  OpMode can be stopped and re-inited from the same spot; any stick cancels
-//   D-pad up/down  pollen target speed +/- velocityStep (hold LT: nectar instead), on top of the ShotTable
+//   D-pad up/down  aim the robot (so nectar, and pollen when it's fixed) aimStep counter-clockwise /
+//                  clockwise (seen from above) at this spot; turns now if Y is holding
+//   D-pad L/R      aim the pollen turret aimStep counter-clockwise / clockwise at this spot (turret only)
+//                  Each D-pad change is kept where it was made, and the rest of the field is interpolated
+//                  around it (AimCorrection), so a slipped turret belt is fixed everywhere
 //   Hold RT        shoot: the blocker opens and the intake feeds only while ready
 //                  (AutoAimer.readyToShoot: robot turned to the CELL and flywheels at speed)
 //   B              toggle intake + transfer
 //   Hold A         reverse intake + transfer
 //   X              toggle the flower mechanism open/closed (starts open)
-// The flywheels are always set by the ShotTable for where each shooter is, plus the D-pad offsets.
+// The flywheels are always set by the ShotTable for where each shooter is.
 @Config
 public abstract class BaseTeleOp extends OpMode {
     public static double driveVelocity = 2800;
     public static double positionP = 3;
     public static double stickDeadband = 0.05;
-    public static double velocityStep = 50;      // ticks/s per D-pad press
+    public static double aimStep = 1;            // degrees per D-pad press
     // Used when TeleOp is started without running Auto first, and where the guide button drives back to:
     // field center, facing your own HIVE half (blue faces blue; red is rotated, so it faces red)
     public static double defaultStartX = 0;
@@ -58,11 +62,9 @@ public abstract class BaseTeleOp extends OpMode {
     // LIMELIGHT: protected BallCounter ballCounter;
 
     protected boolean routing = false;       // driving to / holding the start pose, or turned and holding to shoot
+    protected boolean holdingAim = false;    // routing because Y turned the robot to shoot
     protected boolean intakeOn = false;
     protected boolean shooting = false;
-    // D-pad changes to the ShotTable velocities (ticks/s), kept for the rest of this TeleOp run
-    protected double pollenOffset = 0;
-    protected double nectarOffset = 0;
     private final ElapsedTime loopTimer = new ElapsedTime();
 
     protected abstract boolean isRedAlliance();
@@ -113,7 +115,7 @@ public abstract class BaseTeleOp extends OpMode {
         handleAiming();
         handleDrive();
         handleIntake();
-        handleSpeedAdjust();
+        handleAimAdjust();
         handleShooting();
         // LIMELIGHT: ballCounter.update();
         if (!routing) driveTrain.drive();
@@ -131,6 +133,7 @@ public abstract class BaseTeleOp extends OpMode {
 
         if (routing && sticksMoved()) {
             routing = false;
+            holdingAim = false;
             // Zero power through the follower, so what it remembers sending matches the motors the next
             // time it drives; the drivetrain takes them back in handleDrive
             follower.stop();
@@ -166,6 +169,7 @@ public abstract class BaseTeleOp extends OpMode {
             }
             follower.follow(legs.length == 1 ? legs[0] : Paths.path(legs));
         }
+        holdingAim = false;
         startRouting();
     }
 
@@ -182,6 +186,7 @@ public abstract class BaseTeleOp extends OpMode {
     private void alignToShot() {
         follower.hold(follower.pose().withHeading(Math.toRadians(autoAimer.getAimHeading())));
         startRouting();
+        holdingAim = true;
     }
 
     private Pose2D getDefaultStartPose() {
@@ -208,22 +213,30 @@ public abstract class BaseTeleOp extends OpMode {
         }
     }
 
-    // D-pad up/down changes pollen's target speed; with LT held it changes nectar's instead
-    protected void handleSpeedAdjust() {
-        double change = 0;
-        if (gamepad1.dpadUpWasPressed()) change += velocityStep;
-        if (gamepad1.dpadDownWasPressed()) change -= velocityStep;
-        if (change == 0) return;
-        if (gamepad1.left_trigger > 0.3) {
-            nectarOffset += change;
-        } else {
-            pollenOffset += change;
+    // D-pad up/down changes the robot's aim heading, left/right the pollen turret's angle, both at the spot
+    // the robot is on (see AimCorrection)
+    protected void handleAimAdjust() {
+        double headingChange = 0;
+        if (gamepad1.dpadUpWasPressed()) headingChange += aimStep;
+        if (gamepad1.dpadDownWasPressed()) headingChange -= aimStep;
+        if (headingChange != 0) {
+            autoAimer.headingCorrection.nudge(autoAimer.robotCenter(), headingChange);
+            if (holdingAim) alignToShot();   // hold the new heading
+        }
+
+        if (robot.pollenTurret == null) return;
+        double turretChange = 0;
+        if (gamepad1.dpadLeftWasPressed()) turretChange += aimStep;
+        if (gamepad1.dpadRightWasPressed()) turretChange -= aimStep;
+        if (turretChange != 0) {
+            autoAimer.pollenTurretCorrection.nudge(autoAimer.robotCenter(), turretChange);
         }
     }
 
-    // Flywheels are always set by the ShotTable for where each shooter is (plus the D-pad offsets). Holding RT shoots whenever ready; otherwise the intake does what B/A set.
+    // Flywheels are always set by the ShotTable for where each shooter is. Holding RT shoots whenever
+    // ready; otherwise the intake does what B/A set.
     protected void handleShooting() {
-        autoAimer.aimShooters(pollenOffset, nectarOffset);
+        autoAimer.aimShooters();
 
         shooting = gamepad1.right_trigger > 0.3;
         if (shooting) {
@@ -255,7 +268,13 @@ public abstract class BaseTeleOp extends OpMode {
         autoAimer.addTelemetry(telemetry);
         robot.addShooterTelemetry(telemetry);
         // LIMELIGHT: ballCounter.addTelemetry(telemetry);
-        telemetry.addData("Speed offset", "Pollen %+.0f, Nectar %+.0f", pollenOffset, nectarOffset);
+        FieldMap.Point center = autoAimer.robotCenter();
+        telemetry.addData("Robot aim change here", "%+.1f deg (%d spots)",
+                autoAimer.headingCorrection.at(center), autoAimer.headingCorrection.spotCount());
+        if (robot.pollenTurret != null) {
+            telemetry.addData("Pollen turret aim change here", "%+.1f deg (%d spots)",
+                    autoAimer.pollenTurretCorrection.at(center), autoAimer.pollenTurretCorrection.spotCount());
+        }
         telemetry.addData("Intake", gamepad1.a ? "REVERSE" : intakeOn ? "IN" : "OFF");
         telemetry.addData("Flower", robot.flower.isOpen() ? "OPEN" : "CLOSED");
         telemetry.update();
